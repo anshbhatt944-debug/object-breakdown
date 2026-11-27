@@ -166,6 +166,13 @@ function getApplicableStandards(component: ComponentNode, objectData?: ObjectBre
       { code: 'ISO 12757-2:2017', title: 'Ball point pens and refills — Documentary use requirements and lightfastness', organization: 'ISO' },
       { code: 'ASTM F2257', title: 'Standard Specification for Writing Instruments and Ink Viscosity Stability', organization: 'ASTM' }
     );
+  } else if (objId === 'mri-machine' || category.includes('cryogenic') || category.includes('rf') || compId.startsWith('mri-')) {
+    standards.push(
+      { code: 'IEC 60601-2-33', title: 'Medical Electrical Equipment — Particular Requirements for Basic Safety & Performance of MRI Systems (SAR / dB/dt / Acoustic)', organization: 'IEC' },
+      { code: 'NEMA MS 1 / MS 8', title: 'Determination of Signal-to-Noise Ratio (SNR) and Uniformity for Diagnostic Magnetic Resonance Images', organization: 'NEMA' },
+      { code: 'ASME BPVC Sec. VIII', title: 'Boiler & Pressure Vessel Code — Cryogenic Vacuum Dewar & Helium Quench Relief Design', organization: 'ASME' },
+      { code: 'ASTM F2503', title: 'Standard Practice for Marking Medical Devices and Clinical Support Equipment for Safety in the MR Environment', organization: 'ASTM International' }
+    );
   } else {
     standards.push(
       { code: 'ISO 2768-1', title: 'General tolerances — Tolerances for linear and angular dimensions without individual indications', organization: 'ISO' },
@@ -202,7 +209,10 @@ function findMatchingEquation(
       (compText.includes('propeller') && eqText.includes('thrust')) ||
       (compText.includes('battery') && eqText.includes('power')) ||
       (compText.includes('pen') && (eqText.includes('capillary') || eqText.includes('flow') || eqText.includes('stress'))) ||
-      (compText.includes('ball') && (eqText.includes('contact') || eqText.includes('flow')))
+      (compText.includes('ball') && (eqText.includes('contact') || eqText.includes('flow'))) ||
+      ((compText.includes('superconducting') || compText.includes('cryostat') || compText.includes('magnet') || compText.includes('shim')) && (eqText.includes('pressure') || eqText.includes('hoop') || eqText.includes('larmor'))) ||
+      ((compText.includes('gradient') || compText.includes('lorentz')) && (eqText.includes('slew') || eqText.includes('nerve'))) ||
+      ((compText.includes('coil') || compText.includes('rf') || compText.includes('birdcage')) && eqText.includes('larmor'))
     ) {
       return eq;
     }
@@ -456,8 +466,32 @@ export const ComponentDetails: React.FC<ComponentDetailsProps> = ({
             <DataCard icon={Flame} title="Thermal & Dissipation Parameters" colorClass="text-orange-400" badge="Thermal">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {m?.thermalConductivity && <Metric label="Thermal Conductivity (k)" value={m.thermalConductivity} />}
-                <Metric label="Dissipation Regime" value={component.name.toLowerCase().includes('stator') || component.name.toLowerCase().includes('engine') ? 'Forced convection / oil cooling' : 'Passive air dissipation'} />
-                <Metric label="Thermal Operating Envelope" value={objectData?.id === 'car-engine' ? '-40°C to +220°C ambient' : '-20°C to +85°C standard'} />
+                <Metric
+                  label="Dissipation Regime"
+                  value={
+                    objectData?.id === 'mri-machine'
+                      ? (/cryo|superconduct|helium|shim/i.test(component.name)
+                          ? '4.2 K LHe Zero-Boil-Off Cryocooler'
+                          : /gradient/i.test(component.name)
+                          ? 'Closed-Loop Chilled Water'
+                          : 'Laminar Faraday Bore Air')
+                      : component.name.toLowerCase().includes('stator') || component.name.toLowerCase().includes('engine')
+                      ? 'Forced convection / oil cooling'
+                      : 'Passive air dissipation'
+                  }
+                />
+                <Metric
+                  label="Thermal Operating Envelope"
+                  value={
+                    m?.operatingTemp
+                      ? m.operatingTemp
+                      : objectData?.id === 'mri-machine'
+                      ? '4.2 K (-268.95°C) to +68°C'
+                      : objectData?.id === 'car-engine'
+                      ? '-40°C to +220°C ambient'
+                      : '-20°C to +85°C standard'
+                  }
+                />
               </div>
             </DataCard>
           )}
@@ -467,9 +501,16 @@ export const ComponentDetails: React.FC<ComponentDetailsProps> = ({
             <DataCard icon={Zap} title="Electrical & Electromagnetic Parameters" colorClass="text-yellow-400" badge="Electrical">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {m?.electricalConductivity && <Metric label="Conductivity (σ)" value={m.electricalConductivity} highlight />}
-                {component.category.includes('Magnetic') && <Metric label="Remanence (Br)" value="1.45 Tesla (NdFeB N52)" />}
+                {objectData?.id === 'mri-machine' ? (
+                  <Metric label="Magnet / RF Resonance" value="3.0 T (127.74 MHz ¹H)" highlight />
+                ) : (
+                  component.category.includes('Magnetic') && <Metric label="Remanence (Br)" value="1.45 Tesla (NdFeB N52)" />
+                )}
                 {component.category.includes('Avionics') && <Metric label="Bus Protocol" value="CAN / UART / SPI High-Speed" />}
-                <Metric label="Isolation Class" value="Class F / IP67 environmental seal" />
+                <Metric
+                  label="Isolation Class"
+                  value={objectData?.id === 'mri-machine' ? '15 kV Dielectric / >100 dB Faraday RF' : 'Class F / IP67 environmental seal'}
+                />
               </div>
             </DataCard>
           )}
