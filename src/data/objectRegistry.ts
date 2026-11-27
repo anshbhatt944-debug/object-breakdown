@@ -6,6 +6,7 @@ import { mechanicalKeyboardData } from './objects/mechanicalKeyboard';
 import { carEngineData } from './objects/carEngine';
 import { jetTurbineData } from './objects/jetTurbine';
 import { droneData } from './objects/drone';
+import { mriMachineData } from './objects/mriMachine';
 import { generateCustomObjectBreakdown } from './aiObjectGenerator';
 
 export const ALL_OBJECTS: ObjectBreakdownData[] = [
@@ -16,6 +17,7 @@ export const ALL_OBJECTS: ObjectBreakdownData[] = [
   electricMotorData,
   ballpointPenData,
   mechanicalKeyboardData,
+  mriMachineData,
 ];
 
 export const POPULAR_OBJECT_IDS = [
