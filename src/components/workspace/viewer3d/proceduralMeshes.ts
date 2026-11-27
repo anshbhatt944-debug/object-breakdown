@@ -1374,3 +1374,352 @@ export function createPrecisionTurbochargerCHRA(
   return group;
 }
 
+/**
+ * Generates an annular 316LN Stainless Steel Liquid Helium (4.2K) Vacuum Cryostat Dewar
+ * complete with 80K thermal radiation baffles, top vacuum neck, dual-stage Gifford-McMahon
+ * cold-head cryocooler turret (displacer piston named for kinematic animation), and quench stack.
+ */
+export function createMRICryostatVessel(): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'mri-cryostat-vessel';
+
+  const steelMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#cbd5e1'),
+    metalness: 0.72,
+    roughness: 0.28,
+    clearcoat: 0.45,
+    clearcoatRoughness: 0.16,
+  });
+
+  const shieldMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#e2e8f0'),
+    metalness: 0.76,
+    roughness: 0.22,
+  });
+
+  const copperMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#d97706'),
+    metalness: 0.92,
+    roughness: 0.20,
+  });
+
+  const brassTurretMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#0ea5e9'),
+    metalness: 0.65,
+    roughness: 0.28,
+  });
+
+  // Outer annular Dewar wall (Lathe profile rotated around Z magnet bore axis)
+  const rIn = 1.72;
+  const rOut = 1.98;
+  const halfL = 1.15;
+  const profile: THREE.Vector2[] = [
+    new THREE.Vector2(rIn, -halfL),
+    new THREE.Vector2(rOut, -halfL),
+    new THREE.Vector2(rOut, halfL),
+    new THREE.Vector2(rIn, halfL),
+    new THREE.Vector2(rIn, -halfL),
+  ];
+  const dewarGeo = new THREE.LatheGeometry(profile, 48);
+  dewarGeo.rotateX(Math.PI / 2);
+  const dewarMesh = new THREE.Mesh(dewarGeo, steelMat);
+  dewarMesh.castShadow = true;
+  dewarMesh.receiveShadow = true;
+  group.add(dewarMesh);
+
+  // Structural circumferential stiffening ribs around outer vacuum tank
+  [-0.78, 0, 0.78].forEach((zOff) => {
+    const ribGeo = new THREE.TorusGeometry(rOut + 0.015, 0.032, 10, 48);
+    ribGeo.translate(0, 0, zOff);
+    const ribMesh = new THREE.Mesh(ribGeo, shieldMat);
+    group.add(ribMesh);
+  });
+
+  // Top cryogen turret flange & Gifford-McMahon 4.2K closed-loop cold head
+  const neckGeo = new THREE.CylinderGeometry(0.32, 0.36, 0.28, 24);
+  neckGeo.translate(0, rOut + 0.08, -0.15);
+  group.add(new THREE.Mesh(neckGeo, steelMat));
+
+  const coldHeadGeo = new THREE.CylinderGeometry(0.18, 0.20, 0.34, 20);
+  coldHeadGeo.translate(0, rOut + 0.22, -0.15);
+  const coldHeadMesh = new THREE.Mesh(coldHeadGeo, brassTurretMat);
+  coldHeadMesh.name = 'mri-cryocooler-head';
+  group.add(coldHeadMesh);
+
+  // Animated 4.2K displacer actuator cap on top of turret
+  const capGeo = new THREE.CylinderGeometry(0.12, 0.14, 0.10, 16);
+  capGeo.translate(0, rOut + 0.34, -0.15);
+  const capMesh = new THREE.Mesh(capGeo, copperMat);
+  capMesh.name = 'mri-cryocooler-piston';
+  group.add(capMesh);
+
+  // Adjacent quench burst-disc vent flange
+  const quenchGeo = new THREE.CylinderGeometry(0.14, 0.16, 0.26, 16);
+  quenchGeo.translate(0.55, rOut + 0.06, -0.35);
+  group.add(new THREE.Mesh(quenchGeo, copperMat));
+
+  return group;
+}
+
+/**
+ * Generates 6 Coaxial NbTi/OFHC-Cu Superconducting Primary & Compensating Magnet Coils
+ * mounted on filament-wound G10-FR4 mandrels with axial non-magnetic stainless tie rods.
+ */
+export function createMRISuperconductingMagnetCoils(): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'mri-superconducting-coils';
+
+  const nbTiCopperMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#d97706'),
+    metalness: 0.94,
+    roughness: 0.18,
+    clearcoat: 0.60,
+    clearcoatRoughness: 0.12,
+  });
+
+  const g10FormerMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#14b8a6'),
+    metalness: 0.15,
+    roughness: 0.42,
+  });
+
+  const tieRodMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#cbd5e1'),
+    metalness: 0.92,
+    roughness: 0.20,
+  });
+
+  // 4 Inner Primary Solenoid Rings + 2 Outer Active-Shield Helmholtz Bucking Rings
+  const coilConfigs = [
+    { z: -0.92, rIn: 1.50, rOut: 1.66, width: 0.22 },
+    { z: -0.34, rIn: 1.50, rOut: 1.64, width: 0.20 },
+    { z:  0.34, rIn: 1.50, rOut: 1.64, width: 0.20 },
+    { z:  0.92, rIn: 1.50, rOut: 1.66, width: 0.22 },
+    { z: -0.64, rIn: 1.58, rOut: 1.70, width: 0.16 },
+    { z:  0.64, rIn: 1.58, rOut: 1.70, width: 0.16 },
+  ];
+
+  coilConfigs.forEach((cfg) => {
+    const profile = [
+      new THREE.Vector2(cfg.rIn, -cfg.width / 2),
+      new THREE.Vector2(cfg.rOut, -cfg.width / 2),
+      new THREE.Vector2(cfg.rOut, cfg.width / 2),
+      new THREE.Vector2(cfg.rIn, cfg.width / 2),
+      new THREE.Vector2(cfg.rIn, -cfg.width / 2),
+    ];
+    const geo = new THREE.LatheGeometry(profile, 48);
+    geo.rotateX(Math.PI / 2);
+    geo.translate(0, 0, cfg.z);
+    const mesh = new THREE.Mesh(geo, nbTiCopperMat);
+    mesh.castShadow = true;
+    group.add(mesh);
+
+    // Inner G10 thermal bobbin collar ring
+    const bobbinGeo = new THREE.TorusGeometry(cfg.rIn - 0.01, 0.025, 8, 48);
+    bobbinGeo.translate(0, 0, cfg.z);
+    group.add(new THREE.Mesh(bobbinGeo, g10FormerMat));
+  });
+
+  // 8 Axial 316LN Tension Tie Rods + Persistent Switch Cryo Block
+  for (let i = 0; i < 8; i++) {
+    const ang = (i * Math.PI * 2) / 8 + Math.PI / 8;
+    const rx = Math.cos(ang) * 1.68;
+    const ry = Math.sin(ang) * 1.68;
+    const rodGeo = new THREE.CylinderGeometry(0.026, 0.026, 2.20, 10);
+    rodGeo.rotateX(Math.PI / 2);
+    rodGeo.translate(rx, ry, 0);
+    group.add(new THREE.Mesh(rodGeo, tieRodMat));
+  }
+
+  // Persistent Superconducting Heater Switch Module at 2 o'clock
+  const switchBoxGeo = new THREE.BoxGeometry(0.22, 0.16, 0.32);
+  switchBoxGeo.translate(1.45, 0.85, 0.0);
+  group.add(new THREE.Mesh(switchBoxGeo, g10FormerMat));
+
+  return group;
+}
+
+/**
+ * Generates 12 Circumferential Axial Non-Magnetic G10-FR4 Passive Shim Tray Channels
+ * housing calibrated M-19 silicon-steel shim packets for <0.5 ppm B0 uniformity.
+ */
+export function createMRIPassiveShimArray(): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'mri-passive-shims';
+
+  const g10TrayMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#64748b'),
+    metalness: 0.25,
+    roughness: 0.45,
+  });
+
+  const steelShimMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#cbd5e1'),
+    metalness: 0.92,
+    roughness: 0.22,
+  });
+
+  const trayCount = 12;
+  const ringR = 1.445;
+
+  for (let i = 0; i < trayCount; i++) {
+    const angle = (i * Math.PI * 2) / trayCount;
+    const trayGroup = new THREE.Group();
+    trayGroup.rotation.z = angle;
+
+    const channelGeo = new THREE.BoxGeometry(0.11, 0.032, 2.18);
+    channelGeo.translate(ringR, 0, 0);
+    trayGroup.add(new THREE.Mesh(channelGeo, g10TrayMat));
+
+    // Discrete weighed silicon-steel shim packets seated along the pocket
+    [-0.75, -0.25, 0.25, 0.75].forEach((zOff) => {
+      const shimGeo = new THREE.BoxGeometry(0.075, 0.042, 0.26);
+      shimGeo.translate(ringR, 0, zOff);
+      trayGroup.add(new THREE.Mesh(shimGeo, steelShimMat));
+    });
+
+    group.add(trayGroup);
+  }
+
+  return group;
+}
+
+/**
+ * Generates the 3-Axis Water-Cooled Epoxied Gradient Coil Cylinder (Gx, Gy, Gz)
+ * displaying silica-filled epoxy shell, saddle fingerprint copper conductors, & coolant manifolds.
+ */
+export function createMRIGradientCoilCylinder(): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'mri-gradient-coil-cylinder';
+
+  const epoxyMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#0f766e'),
+    metalness: 0.08,
+    roughness: 0.34,
+    clearcoat: 0.55,
+    clearcoatRoughness: 0.18,
+  });
+
+  const copperCoilMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#ea580c'),
+    metalness: 0.90,
+    roughness: 0.22,
+  });
+
+  const coolantMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#38bdf8'),
+    metalness: 0.45,
+    roughness: 0.25,
+  });
+
+  const rIn = 1.29;
+  const rOut = 1.40;
+  const halfL = 1.18;
+  const profile = [
+    new THREE.Vector2(rIn, -halfL),
+    new THREE.Vector2(rOut, -halfL),
+    new THREE.Vector2(rOut, halfL),
+    new THREE.Vector2(rIn, halfL),
+    new THREE.Vector2(rIn, -halfL),
+  ];
+  const shellGeo = new THREE.LatheGeometry(profile, 48);
+  shellGeo.rotateX(Math.PI / 2);
+  const shellMesh = new THREE.Mesh(shellGeo, epoxyMat);
+  shellMesh.castShadow = true;
+  group.add(shellMesh);
+
+  // Z-axis helical solenoid gradient trace bands wrapping exterior
+  for (let i = -3; i <= 3; i++) {
+    const zBandGeo = new THREE.TorusGeometry(rOut + 0.008, 0.016, 8, 48);
+    zBandGeo.translate(0, 0, i * 0.32);
+    group.add(new THREE.Mesh(zBandGeo, copperCoilMat));
+  }
+
+  // Dual X/Y transverse Golay saddle return loops embossed along quadrants
+  [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2].forEach((ang) => {
+    const loopGeo = new THREE.TorusGeometry(0.42, 0.015, 8, 24);
+    loopGeo.rotateY(Math.PI / 2);
+    loopGeo.translate(Math.cos(ang) * rOut, Math.sin(ang) * rOut, 0);
+    // Align tangentially to cylinder shell surface
+    const g = new THREE.Group();
+    const arcBar = new THREE.BoxGeometry(0.02, 0.65, 1.85);
+    arcBar.translate(rOut + 0.008, 0, 0);
+    g.add(new THREE.Mesh(arcBar, copperCoilMat));
+    g.rotation.z = ang + Math.PI / 4;
+    group.add(g);
+  });
+
+  // Deionized Chilled Water Header Rings (Front & Rear Manifolds)
+  [-halfL + 0.06, halfL - 0.06].forEach((zEnd) => {
+    const headerGeo = new THREE.TorusGeometry(rIn + 0.055, 0.026, 10, 40);
+    headerGeo.translate(0, 0, zEnd);
+    group.add(new THREE.Mesh(headerGeo, coolantMat));
+  });
+
+  return group;
+}
+
+/**
+ * Generates the 16-Rung Quadrature High-Pass RF Transmit Body Birdcage Resonator (127.74 MHz)
+ * with silver-clad OFHC copper conductors and high-voltage porcelain capacitor end rings.
+ */
+export function createMRIBirdcageRFCoil(): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'mri-rf-body-coil';
+
+  const rfCopperMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#f59e0b'),
+    metalness: 0.94,
+    roughness: 0.14,
+    clearcoat: 0.75,
+    clearcoatRoughness: 0.08,
+  });
+
+  const capCeramicMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#38bdf8'),
+    metalness: 0.20,
+    roughness: 0.30,
+    emissive: new THREE.Color('#0284c7'),
+    emissiveIntensity: 0.12,
+  });
+
+  const radius = 1.215;
+  const rungLength = 2.02;
+  const halfL = rungLength / 2;
+  const rungCount = 16;
+
+  // Front and rear slotted end-rings
+  [-halfL, halfL].forEach((zPos) => {
+    const ringGeo = new THREE.TorusGeometry(radius, 0.024, 10, 48);
+    ringGeo.translate(0, 0, zPos);
+    group.add(new THREE.Mesh(ringGeo, rfCopperMat));
+  });
+
+  // 16 Longitudinal Copper Birdcage Rungs + Porcelain Tuning Capacitors
+  for (let i = 0; i < rungCount; i++) {
+    const ang = (i * Math.PI * 2) / rungCount;
+    const rx = Math.cos(ang) * radius;
+    const ry = Math.sin(ang) * radius;
+
+    const rungGeo = new THREE.BoxGeometry(0.038, 0.016, rungLength);
+    rungGeo.rotateZ(ang);
+    rungGeo.translate(rx, ry, 0);
+    const rungMesh = new THREE.Mesh(rungGeo, rfCopperMat);
+    rungMesh.castShadow = true;
+    group.add(rungMesh);
+
+    // High-Q non-magnetic porcelain capacitor bridge at each end ring segment
+    const capAng = ang + Math.PI / rungCount;
+    const capX = Math.cos(capAng) * radius;
+    const capY = Math.sin(capAng) * radius;
+    [-halfL, halfL].forEach((zEnd) => {
+      const capGeo = new THREE.BoxGeometry(0.044, 0.044, 0.052);
+      capGeo.rotateZ(capAng);
+      capGeo.translate(capX, capY, zEnd);
+      group.add(new THREE.Mesh(capGeo, capCeramicMat));
+    });
+  }
+
+  return group;
+}
+
