@@ -58,6 +58,12 @@ export function getComponentStressTelemetry(
   if (/blades_0|fan-module|dovetail|disc-lug|crankpin|wrist-pin|hairspring|spring-actuator/.test(id)) {
     stressMpa = 960;
     failureRisk = 'High-cycle centrifugal shear and fretting fatigue at dovetail root fillet.';
+  } else if (/superconducting-coils|nbti/.test(id)) {
+    stressMpa = 740;
+    failureRisk = 'Radial 3.58 MPa Lorentz magnetic hoop tension across 4.2 K NbTi windings.';
+  } else if (/gradient-coils/.test(id)) {
+    stressMpa = 580;
+    failureRisk = 'Pulsed I×B₀ Lorentz acoustic hammering impulse shear across copper-epoxy interface.';
   } else if (/turbine|hp-turbine|compressor-wheel|shaft-core|crankshaft/.test(id) || /rotordynamics/i.test(cat)) {
     stressMpa = 820;
     failureRisk = 'Torsional cyclic vibration and centrifugal disc radial burst tension.';
@@ -74,9 +80,15 @@ export function getComponentStressTelemetry(
   else if (/stator|vane|vsv|grid|frame-arm|motor-group|connecting-rod|cylinder/.test(id) || /contact-leaf|key-leaf/.test(id)) {
     stressMpa = 360;
     failureRisk = 'Cantilever bending deflection and micro-fretting wear at gold contact wiping point.';
-  } else if (/cowl|casing|plate|flange|clamp|fastener/.test(id)) {
-    stressMpa = 175;
-    failureRisk = 'Hoop burst stress from internal fluid pressure.';
+  } else if (/passive-shims|helium-cryostat|cryostat/.test(id)) {
+    stressMpa = 290;
+    failureRisk = 'External atmospheric vacuum crushing pressure & cryogenic cooldown contraction stress.';
+  } else if (/patient-table|elevation-column|base-plinth/.test(id)) {
+    stressMpa = 215;
+    failureRisk = 'Cantilevered 250 kg patient overhang bending moment across floor datum anchors.';
+  } else if (/cowl|casing|plate|flange|clamp|fastener|gantry-housing|bore-liner|head-coil|trolley/.test(id)) {
+    stressMpa = 125;
+    failureRisk = 'Hoop burst stress or structural acoustic panel fatigue resonance.';
   }
   // 4. Low/Minimal Stress: 0 - 120 MPa (Outer Shells, Nacelles, Electronics PCBs, Keycaps)
   else if (/fadec|electronics|pcb|battery|keycap|cover|barrel|dial|crystal|intake/.test(id)) {
@@ -316,6 +328,34 @@ export function getComponentThermalTelemetry(
       tempCelsius = 24;
       thermalZone = 'ambient';
       heatSource = 'Ambient keyboard chassis equilibrium (24°C).';
+    }
+  }
+  // 3.0T Superconducting MRI Scanner
+  else if (obj.includes('mri') || /^mri-/.test(id)) {
+    if (/superconducting-coils|helium-cryostat/.test(id)) {
+      tempCelsius = -269;
+      thermalZone = 'cryogenic';
+      heatSource = '4.2 K (-268.95°C) Boiling Liquid Helium zero-boil-off superconducting bath.';
+    } else if (/passive-shims/.test(id)) {
+      tempCelsius = -185;
+      thermalZone = 'cryogenic';
+      heatSource = 'Outer 50K–80K cryogenic thermal shield & gradient warm-bore gradient bridge (-185°C to +15°C).';
+    } else if (/gradient-coils/.test(id)) {
+      tempCelsius = 68;
+      thermalZone = 'electronics';
+      heatSource = '900 A switched I²R gradient winding Joule heating stabilized by chilled water loops (68°C).';
+    } else if (/rf-body-coil/.test(id)) {
+      tempCelsius = 46;
+      thermalZone = 'electronics';
+      heatSource = '35 kW pulsed 127.74 MHz RF transmit eddy dissipation (46°C).';
+    } else if (/head-coil|console/.test(id)) {
+      tempCelsius = 34;
+      thermalZone = 'ambient';
+      heatSource = 'Low-noise GaAs FET preamplifier & OLED gantry telemetry electronics (34°C).';
+    } else {
+      tempCelsius = 21;
+      thermalZone = 'ambient';
+      heatSource = 'Climate-controlled Faraday MRI suite ambient air (21°C).';
     }
   }
 
