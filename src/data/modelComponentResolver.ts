@@ -130,6 +130,24 @@ function technicalProfile(name: string, category: string, objectId: string) {
       'Maintain continuous 4.5 bar hydrodynamic lubricating oil film to prevent metal-to-metal boundary friction.',
     ];
     failure = { mode: 'Rotordynamic bearing seizure / Impeller high-cycle fatigue', cause: 'Oil starvation, thermal soak-back coking, or severe compressor surge flutter resonance.', mitigation: 'Water-cooled center bearing jacket, auxiliary run-on pump, and ported shroud anti-surge bleed slots.', severity: 'Critical' };
+  } else if (objectId === 'mri-machine' || /cryostat|superconducting|gradient|birdcage|gantry|shim|couch/.test(text)) {
+    fn = 'Operates within the 3.0 Tesla clinical magnetic resonance imaging bore, adhering strictly to non-ferromagnetic material exclusion (μr ≈ 1.0) to preserve sub-ppm B₀ field homogeneity and MRI safety.';
+    motion = /table|couch|elevation|trolley|latch/.test(text)
+      ? 'Precision non-magnetic optical-encoded travel or quick-release locking kinematics.'
+      : 'Stationary cryogenic vacuum or electromagnetic resonator subassembly.';
+    notes = [
+      'Constructed exclusively from non-ferromagnetic alloys (316LN, NbTi, OFHC Cu, 7075-T6) or dielectric composites (CFRP, GFRP, PEEK).',
+      'Zero ordinary carbon steel or magnetic ferritic bearings permitted within the 5-Gauss magnetic fringe perimeter.',
+    ];
+    inspection = [
+      'Verify absence of induced eddy-current heating or loose metallic hardware using 1,000-Gauss handheld probe test.',
+      'Confirm RF S-parameter decoupling, cryogenic vacuum integrity, or optical encoder repeatability (±0.25 mm).',
+    ];
+    interfaces = ['3.0 T Superconducting Cryostat Assembly', '70cm Wide-Bore Faraday RF Envelope', 'Direct-Connect Shielded Cable Harness'];
+    principles = [
+      'Eliminate magnetic susceptibility gradients and closed conductive eddy loops near pulsed gradients and 127.7 MHz RF transmitters.',
+    ];
+    failure = { mode: 'Magnet quench thermal expansion / Gradient dielectric arc / RF zipper artifact', cause: 'Vacuum soft-leak, chilled water thermal overload, or compromised Faraday EMI contact seal.', mitigation: 'Gifford-McMahon cryo-recondensation interlocks, chiller ΔT flow sensors, and fiber-optic harness isolation.', severity: 'Critical' };
   }
 
   return { fn, motion, notes, inspection, interfaces, principles, failure };
