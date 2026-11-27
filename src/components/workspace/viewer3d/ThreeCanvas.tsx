@@ -899,6 +899,10 @@ export const ThreeCanvas: React.FC<ThreeCanvasProps> = ({
             framingSet.assembledFraming.distance = Math.max(framingSet.assembledFraming.distance * 1.65, 13.5);
             framingSet.explodedFraming.distance = Math.max(framingSet.explodedFraming.distance * 1.6, 18.5);
           }
+          if (objectData.id === 'mri-machine') {
+            framingSet.assembledFraming.distance = Math.max(framingSet.assembledFraming.distance * 1.58, 12.8);
+            framingSet.explodedFraming.distance = Math.max(framingSet.explodedFraming.distance * 1.72, 19.2);
+          }
           assembledFramingRef.current = framingSet.assembledFraming;
           explodedFramingRef.current = framingSet.explodedFraming;
 
@@ -924,6 +928,10 @@ export const ThreeCanvas: React.FC<ThreeCanvasProps> = ({
           // 3/4 view slightly above — shows the full engine profile with breathing room
           cameraRotationRef.current.spherical.theta = Math.PI / 3.5;
           cameraRotationRef.current.spherical.phi = Math.PI / 2.4;
+        } else if (objectData.id === 'mri-machine') {
+          // 3/4 architectural side-front view — reveals every coaxial magnet ring and the patient couch cleanly aligned
+          cameraRotationRef.current.spherical.theta = Math.PI / 3.1;
+          cameraRotationRef.current.spherical.phi = Math.PI / 2.55;
         } else {
           cameraRotationRef.current.spherical.theta = Math.PI / 4;
           cameraRotationRef.current.spherical.phi = Math.PI / 2.6;
@@ -1354,6 +1362,15 @@ export const ThreeCanvas: React.FC<ThreeCanvasProps> = ({
                   m.rotation.x = baseRot.x + Math.sin(kTime * 2.5) * 0.08;
                 });
               }
+            }
+          } else if (currentModelId === 'mri-machine') {
+            if (id === 'mri-helium-cryostat') {
+              // 4.2K Gifford-McMahon closed-loop cryo-cooler displacer piston reciprocating cold pulse
+              info.mesh.traverse((child) => {
+                if (child.name === 'mri-cryocooler-piston') {
+                  child.position.y = Math.sin(kTime * 6.0) * 0.032;
+                }
+              });
             }
           }
         }
