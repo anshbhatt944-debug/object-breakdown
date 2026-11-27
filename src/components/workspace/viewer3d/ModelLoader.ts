@@ -9,6 +9,11 @@ import {
   createAerodynamicInconelTurbineWheel,
   createPrecisionTurbochargerCHRA,
   createPrecisionInconelHeatShield,
+  createMRICryostatVessel,
+  createMRISuperconductingMagnetCoils,
+  createMRIPassiveShimArray,
+  createMRIGradientCoilCylinder,
+  createMRIBirdcageRFCoil,
 } from './proceduralMeshes';
 import {
   getCastAluminumNormalMap,
@@ -266,6 +271,137 @@ function registerMesh(
         clearcoat: 0.85,
         clearcoatRoughness: 0.10,
       });
+    }
+  }
+
+  // Clinical & Engineering PBR Materials for 3.0T Superconducting MRI Scanner meshes
+  if (objectId === 'mri-machine') {
+    const orig = (meshName || '').toLowerCase();
+    if (compId === 'mri-gantry-housing') {
+      mesh.material = new THREE.MeshPhysicalMaterial({
+        color: new THREE.Color('#f1f5f9'),
+        roughness: 0.22,
+        metalness: 0.08,
+        clearcoat: 0.65,
+        clearcoatRoughness: 0.14,
+      });
+    } else if (compId === 'mri-bore-liner') {
+      mesh.material = new THREE.MeshPhysicalMaterial({
+        color: new THREE.Color('#dbe4ef'),
+        roughness: 0.26,
+        metalness: 0.14,
+        clearcoat: 0.50,
+        clearcoatRoughness: 0.16,
+      });
+    } else if (compId === 'mri-head-coil') {
+      mesh.material = new THREE.MeshPhysicalMaterial({
+        color: new THREE.Color('#e2e8f0'),
+        roughness: 0.24,
+        metalness: 0.10,
+        clearcoat: 0.55,
+      });
+    } else if (compId === 'mri-head-coil-mirror') {
+      mesh.material = orig.includes('line008')
+        ? new THREE.MeshPhysicalMaterial({
+            color: new THREE.Color('#0284c7'),
+            roughness: 0.20,
+            metalness: 0.25,
+            clearcoat: 0.70,
+          })
+        : new THREE.MeshPhysicalMaterial({
+            color: new THREE.Color('#1e293b'),
+            roughness: 0.14,
+            metalness: 0.65,
+            clearcoat: 0.95,
+          });
+    } else if (compId === 'mri-head-coil-latches') {
+      mesh.material = new THREE.MeshStandardMaterial({
+        color: new THREE.Color('#334155'),
+        roughness: 0.32,
+        metalness: 0.45,
+      });
+    } else if (compId === 'mri-coil-dock-ports') {
+      mesh.material = new THREE.MeshStandardMaterial({
+        color: new THREE.Color('#334155'),
+        roughness: 0.28,
+        metalness: 0.60,
+      });
+    } else if (compId === 'mri-console-left' || compId === 'mri-console-right') {
+      if (orig.includes('box004') || orig.includes('box007')) {
+        mesh.material = new THREE.MeshPhysicalMaterial({
+          color: new THREE.Color('#cbd5e1'),
+          roughness: 0.25,
+          metalness: 0.45,
+          clearcoat: 0.40,
+        });
+      } else if (orig.includes('box005') || orig.includes('box006') || orig.includes('box008') || orig.includes('box009')) {
+        mesh.material = new THREE.MeshPhysicalMaterial({
+          color: new THREE.Color('#0f172a'),
+          roughness: 0.08,
+          metalness: 0.20,
+          clearcoat: 1.0,
+          emissive: new THREE.Color('#0284c7'),
+          emissiveIntensity: 0.28,
+        });
+      } else {
+        const isIndicator = orig.includes('09_-');
+        mesh.material = new THREE.MeshStandardMaterial({
+          color: new THREE.Color(isIndicator ? '#38bdf8' : '#e2e8f0'),
+          roughness: 0.28,
+          metalness: 0.15,
+          emissive: new THREE.Color(isIndicator ? '#0ea5e9' : '#000000'),
+          emissiveIntensity: isIndicator ? 0.45 : 0.0,
+        });
+      }
+    } else if (compId === 'mri-patient-table') {
+      const isTrim = orig.includes('07_-') || orig.includes('09_-');
+      mesh.material = new THREE.MeshPhysicalMaterial({
+        color: new THREE.Color(isTrim ? '#64748b' : '#e2e8f0'),
+        roughness: isTrim ? 0.30 : 0.26,
+        metalness: isTrim ? 0.72 : 0.12,
+        clearcoat: 0.45,
+      });
+    } else if (compId === 'mri-patient-mattress') {
+      mesh.material = new THREE.MeshStandardMaterial({
+        color: new THREE.Color('#1e293b'),
+        roughness: 0.76,
+        metalness: 0.04,
+      });
+    } else if (compId === 'mri-table-rails') {
+      mesh.material = new THREE.MeshStandardMaterial({
+        color: new THREE.Color('#94a3b8'),
+        roughness: 0.22,
+        metalness: 0.86,
+      });
+    } else if (compId === 'mri-elevation-column') {
+      const isDarkStage = orig.includes('09_-');
+      mesh.material = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(isDarkStage ? '#334155' : '#475569'),
+        roughness: 0.32,
+        metalness: 0.72,
+      });
+    } else if (compId === 'mri-base-plinth') {
+      const isTrim = orig.includes('07_-');
+      mesh.material = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(isTrim ? '#475569' : '#cbd5e1'),
+        roughness: isTrim ? 0.38 : 0.30,
+        metalness: isTrim ? 0.65 : 0.25,
+      });
+    } else if (compId === 'mri-transfer-trolley') {
+      if (orig.includes('line')) {
+        mesh.material = new THREE.MeshStandardMaterial({
+          color: new THREE.Color(orig.includes('07_-') ? '#64748b' : '#cbd5e1'),
+          roughness: 0.20,
+          metalness: 0.90,
+        });
+      } else {
+        const isTire = orig.includes('07_-');
+        mesh.material = new THREE.MeshStandardMaterial({
+          color: new THREE.Color(isTire ? '#1e293b' : '#94a3b8'),
+          roughness: isTire ? 0.72 : 0.24,
+          metalness: isTire ? 0.08 : 0.85,
+        });
+      }
     }
   }
 
@@ -643,8 +779,22 @@ function processGLTFMeshes(
   componentMap: Map<string, LoadedComponentMeshInfo>,
 ) {
   const meshes: THREE.Mesh[] = [];
+  const artifactMeshes: THREE.Mesh[] = [];
   root.traverse((child) => {
-    if ((child as THREE.Mesh).isMesh) meshes.push(child as THREE.Mesh);
+    if ((child as THREE.Mesh).isMesh) {
+      const m = child as THREE.Mesh;
+      // Strip giant baked backdrop floor planes (e.g. Sketchfab Plane001__0 209×289) before bounding-box normalization
+      if (config.objectId === 'mri-machine' && /^plane\d+/i.test(m.name)) {
+        artifactMeshes.push(m);
+      } else {
+        meshes.push(m);
+      }
+    }
+  });
+
+  artifactMeshes.forEach((m) => {
+    m.removeFromParent();
+    m.geometry?.dispose();
   });
 
   meshes.forEach((mesh, index) => {
@@ -1251,6 +1401,138 @@ function addTurbochargerEngineeringInternals(
   );
 }
 
+/**
+ * Populates the hollow internal cavity of the 3.0T MRI gantry with coaxial
+ * cryogenic, superconducting, gradient, shimming, and RF birdcage assemblies.
+ * Aligned strictly to the MRI bore centerline (0.084, 3.257, 0.20) in raw GLB space
+ * so solid housings enclose them at 0% explode and X-Ray / Explode reveal them cleanly.
+ */
+function addMRIEngineeringInternals(
+  objectData: ObjectBreakdownData,
+  rootGroup: THREE.Group,
+  componentMap: Map<string, LoadedComponentMeshInfo>,
+) {
+  if (objectData.id !== 'mri-machine') return;
+
+  const boreCenter: [number, number, number] = [0.084, 3.257, 0.20];
+
+  const subsystems: Array<{
+    id: string;
+    group: THREE.Group;
+    displayName: string;
+    category: string;
+    color: string;
+    explodeVector: [number, number, number];
+    explodeStart: number;
+    explodeEnd: number;
+    revealThreshold: number;
+    assemblyDepth: number;
+  }> = [
+    {
+      id: 'mri-helium-cryostat',
+      group: createMRICryostatVessel(),
+      displayName: 'Liquid Helium (4.2K) Vacuum Cryostat & Zero-Boil-Off Cold Head',
+      category: 'Cryogenics & Vacuum Vessel',
+      color: '#94a3b8',
+      explodeVector: [0, 0, -1.80],
+      explodeStart: 0.05,
+      explodeEnd: 0.65,
+      revealThreshold: 0.20,
+      assemblyDepth: 1,
+    },
+    {
+      id: 'mri-superconducting-coils',
+      group: createMRISuperconductingMagnetCoils(),
+      displayName: '3.0T NbTi/Cu Superconducting Primary & Bucking Magnet Coils',
+      category: 'Cryogenic Superconductors',
+      color: '#d97706',
+      explodeVector: [0, 0, -0.05],
+      explodeStart: 0.08,
+      explodeEnd: 0.69,
+      revealThreshold: 0.22,
+      assemblyDepth: 1,
+    },
+    {
+      id: 'mri-passive-shims',
+      group: createMRIPassiveShimArray(),
+      displayName: 'B0 Field Homogeneity Passive & Superconducting Shim Tray Array',
+      category: 'Magnetic Field Shimming',
+      color: '#64748b',
+      explodeVector: [0, 0, 1.55],
+      explodeStart: 0.10,
+      explodeEnd: 0.72,
+      revealThreshold: 0.42,
+      assemblyDepth: 2,
+    },
+    {
+      id: 'mri-gradient-coils',
+      group: createMRIGradientCoilCylinder(),
+      displayName: '3-Axis Epoxied Water-Cooled X/Y/Z Gradient Coil Cylinder',
+      category: 'Spatial Field Encoding & Lorentz Mechanics',
+      color: '#0f766e',
+      explodeVector: [0, 0, 3.15],
+      explodeStart: 0.12,
+      explodeEnd: 0.74,
+      revealThreshold: 0.25,
+      assemblyDepth: 1,
+    },
+    {
+      id: 'mri-rf-body-coil',
+      group: createMRIBirdcageRFCoil(),
+      displayName: '16-Rung Quadrature RF Transmit Body Birdcage Resonator (127.7 MHz)',
+      category: 'RF Electrodynamics',
+      color: '#f59e0b',
+      explodeVector: [0, 0, 4.80],
+      explodeStart: 0.14,
+      explodeEnd: 0.76,
+      revealThreshold: 0.38,
+      assemblyDepth: 2,
+    },
+  ];
+
+  subsystems.forEach((sub) => {
+    sub.group.position.set(...boreCenter);
+    sub.group.name = sub.id;
+    sub.group.userData.componentId = sub.id;
+    rootGroup.add(sub.group);
+
+    const childMeshes: THREE.Mesh[] = [];
+    const originalMaterials = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
+    sub.group.traverse((c) => {
+      if ((c as THREE.Mesh).isMesh) {
+        const m = c as THREE.Mesh;
+        m.userData.componentId = sub.id;
+        m.castShadow = true;
+        m.receiveShadow = true;
+        childMeshes.push(m);
+        originalMaterials.set(
+          m,
+          Array.isArray(m.material) ? m.material.map((mat) => mat.clone()) : m.material.clone()
+        );
+      }
+    });
+
+    componentMap.set(sub.id, {
+      mesh: sub.group,
+      componentId: sub.id,
+      displayName: sub.displayName,
+      category: sub.category,
+      basePosition: sub.group.position.clone(),
+      baseRotation: sub.group.rotation.clone(),
+      baseScale: sub.group.scale.clone(),
+      explodeVector: new THREE.Vector3(...sub.explodeVector),
+      explodedRotation: sub.group.rotation.clone(),
+      explodeStart: sub.explodeStart,
+      explodeEnd: sub.explodeEnd,
+      revealThreshold: sub.revealThreshold,
+      assemblyDepth: sub.assemblyDepth,
+      originalMaterials,
+      sourceMeshes: childMeshes,
+      color: sub.color,
+    });
+  });
+}
+
 function buildProceduralFallback(
   objectData: ObjectBreakdownData,
   viewMode: ViewMode3D,
@@ -1378,6 +1660,7 @@ export async function load3DModelForObject(
       processGLTFMeshes(rootGroup, config, componentMap);
       addPenEngineeringInternals(objectData, rootGroup, componentMap, viewMode);
       addTurbochargerEngineeringInternals(objectData, rootGroup, componentMap, viewMode);
+      addMRIEngineeringInternals(objectData, rootGroup, componentMap);
     } catch (e) {
       console.warn(`Could not load GLTF model for ${objectData.id}, using procedural fallback`, e);
       buildProceduralFallback(objectData, viewMode, rootGroup, componentMap);
