@@ -55,40 +55,40 @@ export function getComponentStressTelemetry(
   let failureRisk = 'Nominal operating stress well within yield limit.';
 
   // 1. Extreme Critical Stress: 850 - 1,200+ MPa (Rotating Blade Dovetails, Turbine Disc Lugs, Crankpins)
-  if (/blades_0|fan-module|dovetail|disc-lug|crankpin|wrist-pin|hairspring|spring-actuator/.test(id)) {
+  if (/blades_0|fan-module|dovetail|disc-lug|crankpin|wrist-pin|hairspring|spring-actuator|forged-pistons-rods/.test(id)) {
     stressMpa = 960;
-    failureRisk = 'High-cycle centrifugal shear and fretting fatigue at dovetail root fillet.';
+    failureRisk = 'High-cycle inertial & centrifugal tension (2,690+ G TDC load / dovetail fillet fatigue).';
   } else if (/superconducting-coils|nbti/.test(id)) {
     stressMpa = 740;
     failureRisk = 'Radial 3.58 MPa Lorentz magnetic hoop tension across 4.2 K NbTi windings.';
   } else if (/gradient-coils/.test(id)) {
     stressMpa = 580;
     failureRisk = 'Pulsed I×B₀ Lorentz acoustic hammering impulse shear across copper-epoxy interface.';
-  } else if (/turbine|hp-turbine|compressor-wheel|shaft-core|crankshaft/.test(id) || /rotordynamics/i.test(cat)) {
+  } else if (/turbine|hp-turbine|compressor-wheel|shaft-core|crankshaft|turbo-cartridge|turbo-header|turbo-housing/.test(id) || /rotordynamics/i.test(cat)) {
     stressMpa = 820;
-    failureRisk = 'Torsional cyclic vibration and centrifugal disc radial burst tension.';
+    failureRisk = 'Torsional cyclic vibration and ultra-high-RPM radial centrifugal burst tension.';
   }
   // 2. High Stress: 500 - 850 MPa (Piston Crowns, Wastegate Flappers, Rotor Bell, Switch Spring)
-  else if (/piston|wastegate|bellcrank|escapement|pallet|ratchet-wheel|rotor-bell/.test(id) || /switch-spring|key-spring/.test(id)) {
+  else if (/piston|wastegate|bellcrank|escapement|pallet|ratchet-wheel|rotor-bell|flywheel|camshaft/.test(id) || /switch-spring|key-spring/.test(id)) {
     stressMpa = 685;
-    failureRisk = 'Torsional cyclic shear fatigue across progressive helical wire coils under bottom-out.';
-  } else if (/combust|housing-turbine|chra|bearing|gear-train|gearbox/.test(id)) {
-    stressMpa = 420;
-    failureRisk = 'High contact Hertzian stress and localized micro-pitting.';
+    failureRisk = 'Torsional clutch shock torque, cam lobe Hertzian stress, or cyclic wire shear fatigue.';
+  } else if (/combust|housing-turbine|chra|bearing|gear-train|gearbox|cylinder-head|timing-gear/.test(id)) {
+    stressMpa = 460;
+    failureRisk = '185-bar combustion firing deck tension, MLS fire-ring clamp & gear/valve contact stress.';
   }
   // 3. Moderate Stress: 250 - 450 MPa (Stator Vanes, Cylinder Walls, Drone Arms, Contact Leaf)
-  else if (/stator|vane|vsv|grid|frame-arm|motor-group|connecting-rod|cylinder/.test(id) || /contact-leaf|key-leaf/.test(id)) {
+  else if (/stator|vane|vsv|grid|frame-arm|motor-group|connecting-rod|cylinder|billet-block|damper|serpentine/.test(id) || /contact-leaf|key-leaf/.test(id)) {
     stressMpa = 360;
-    failureRisk = 'Cantilever bending deflection and micro-fretting wear at gold contact wiping point.';
+    failureRisk = 'Structural cylinder deck tension, belt radial load & torsional damper elastomeric shear.';
   } else if (/passive-shims|helium-cryostat|cryostat/.test(id)) {
     stressMpa = 290;
     failureRisk = 'External atmospheric vacuum crushing pressure & cryogenic cooldown contraction stress.';
   } else if (/patient-table|elevation-column|base-plinth/.test(id)) {
     stressMpa = 215;
     failureRisk = 'Cantilevered 250 kg patient overhang bending moment across floor datum anchors.';
-  } else if (/cowl|casing|plate|flange|clamp|fastener|gantry-housing|bore-liner|head-coil|trolley/.test(id)) {
-    stressMpa = 125;
-    failureRisk = 'Hoop burst stress or structural acoustic panel fatigue resonance.';
+  } else if (/cowl|casing|plate|flange|clamp|fastener|gantry-housing|bore-liner|head-coil|trolley|dry-sump|fuel-rails|plenum|bellhousing|valve-cover/.test(id)) {
+    stressMpa = 135;
+    failureRisk = 'Boost plenum cyclic pressure, rail hoop load, or sump/valve-cover vacuum seal load.';
   }
   // 4. Low/Minimal Stress: 0 - 120 MPa (Outer Shells, Nacelles, Electronics PCBs, Keycaps)
   else if (/fadec|electronics|pcb|battery|keycap|cover|barrel|dial|crystal|intake/.test(id)) {
@@ -206,32 +206,36 @@ export function getComponentThermalTelemetry(
       heatSource = 'High-altitude cruise supersonic freestream ambient intake (-45°C).';
     }
   }
-  // Turbocharger & Car Engine
-  else if (obj.includes('engine') || /turbo|car|piston/.test(id)) {
+  // Turbocharger, Twin-Turbo V8 & Car Engine
+  else if (obj.includes('engine') || obj.includes('v8') || /turbo|car|piston|^v8-/.test(id)) {
     if (/combust|cylinder-bore|spark|flame/.test(id)) {
       tempCelsius = 1950;
       thermalZone = 'combustion';
       heatSource = 'Stoichiometric gasoline air-fuel combustion flame kernel (1,950°C).';
-    } else if (/turbo-turbine-housing|exhaust-flange|exhaust-outlet|turbine-wheel/.test(id)) {
-      tempCelsius = 980;
+    } else if (/turbo-turbine-housing|exhaust-flange|exhaust-outlet|turbine-wheel|v8-turbo-header|v8-turbo-housing|v8-turbo-cartridge/.test(id)) {
+      tempCelsius = 920;
       thermalZone = 'exhaust';
-      heatSource = 'High-nickel turbine housing exhaust gas entry stream (980°C).';
+      heatSource = 'Mirror-image 76mm Inconel turbine & 321SS exhaust gas stream @ 26 PSI boost (920°C).';
     } else if (/piston|piston-rod|turbo-heat-shield|exhaust-valve/.test(id)) {
       tempCelsius = 380;
       thermalZone = 'compression';
-      heatSource = 'Piston crown combustion direct thermal conduction and radiation (380°C).';
-    } else if (/turbo-chra-core|crankshaft|cylinder-head|camshaft/.test(id)) {
+      heatSource = 'Piston crown combustion direct thermal conduction and ceramic radiation (380°C).';
+    } else if (/v8-cylinder-head|v8-solid-roller|v8-flywheel-clutch/.test(id)) {
+      tempCelsius = 240;
+      thermalZone = 'compression';
+      heatSource = 'Combustion port floor, beryllium-copper exhaust seats, Ti valves & twin carbon clutch (240°C).';
+    } else if (/turbo-chra-core|crankshaft|camshaft|v8-valve-cover/.test(id)) {
       tempCelsius = 145;
       thermalZone = 'electronics';
-      heatSource = 'Pressurized hydrodynamic oil jacket lubrication (145°C).';
-    } else if (/engine-block|turbo-compressor-housing|coolant|radiator/.test(id)) {
-      tempCelsius = 88;
+      heatSource = 'Pressurized hydrodynamic oil spray, main journal lubrication & cam tunnel heat (145°C).';
+    } else if (/engine-block|turbo-compressor-housing|coolant|radiator|v8-billet-block|v8-dry-sump|v8-front-serpentine|v8-rear-bellhousing|v8-timing-gear/.test(id)) {
+      tempCelsius = 96;
       thermalZone = 'ambient';
-      heatSource = 'Pressurized 50/50 ethylene glycol-water cooling jacket (88°C).';
-    } else if (/turbo-compressor-inlet|air-filter|intake-manifold/.test(id)) {
-      tempCelsius = 32;
+      heatSource = 'Pressurized ethylene glycol coolant jacket & -12 inHg scavenge oil equilibrium (96°C).';
+    } else if (/turbo-compressor-inlet|air-filter|intake-manifold|v8-intake-plenum|v8-dual-fuel|v8-crank-damper/.test(id)) {
+      tempCelsius = 38;
       thermalZone = 'ambient';
-      heatSource = 'Ambient cold air induction stream (32°C).';
+      heatSource = 'Intercooled charge intake stream & E85 evaporative latent heat drop (38°C).';
     }
   }
   // Quadcopter Drone
