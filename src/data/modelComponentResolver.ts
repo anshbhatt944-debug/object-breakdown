@@ -148,6 +148,25 @@ function technicalProfile(name: string, category: string, objectId: string) {
       'Eliminate magnetic susceptibility gradients and closed conductive eddy loops near pulsed gradients and 127.7 MHz RF transmitters.',
     ];
     failure = { mode: 'Magnet quench thermal expansion / Gradient dielectric arc / RF zipper artifact', cause: 'Vacuum soft-leak, chilled water thermal overload, or compromised Faraday EMI contact seal.', mitigation: 'Gifford-McMahon cryo-recondensation interlocks, chiller ΔT flow sensors, and fiber-optic harness isolation.', severity: 'Critical' };
+  } else if (objectId === 'twin-turbo-v8' || /v8-|billet-block|intake-plenum|valve-cover|crankshaft|camshaft|dry-sump|fuel-rails|flywheel|serpentine/.test(text)) {
+    fn = 'Operates inside a 427-cu-in (7.0L) mirror-image Twin-Turbo V8 powertrain rated past 2,040 HP, balancing high-pressure boost deck rigidity with 7,800 RPM rotating endurance.';
+    motion = /crank|flywheel|damper|dry-sump-drive|cartridge|serpentine/.test(text)
+      ? 'High-speed balanced rotary power or forced-induction air compression.'
+      : /piston|valve-cover/.test(text)
+      ? 'High-acceleration reciprocating combustion or valvetrain kinematics.'
+      : 'Rigid CNC-machined 6061-T6 structural casting, stainless 321SS exhaust scroll, or dual-fuel rail.';
+    notes = [
+      'Machined from vacuum-melted 4340 VAR steel, AMS 4027 6061-T6 billet aluminum, and Inconel/321SS alloys rated for 185+ bar cylinder firing loads.',
+      'Mirror-image counter-rotating 76mm turbos and dual-fuel Octane-on-Demand injection keep charge air dense across both pump gas and E85.',
+    ];
+    inspection = [
+      'Verify rotating assembly dynamic balance (< 0.5 g·in), torque-plate honed bore clearances, and dry-sump -12 inHg pan sealing.',
+    ];
+    interfaces = ['CNC 6-bolt billet cylinder decks', 'Bryant 4340 cross-plane crank journals', 'Mirror T4 321SS collectors & dual -8AN fuel rails'];
+    principles = [
+      'Equalize bank-to-bank airflow, fuel metering, and exhaust pulse scavenging through true bilateral mirror-image geometry.',
+    ];
+    failure = { mode: 'Boost detonation crown overload / dry-sump oil starvation', cause: 'Lean transition on secondary E85 stage-in or HTD oil belt slip under high RPM shift.', mitigation: 'Boost-referenced dual-rail fueling, cogged HTD pump sprocket, and 6-bolt head clamping.', severity: 'Critical' };
   }
 
   return { fn, motion, notes, inspection, interfaces, principles, failure };
