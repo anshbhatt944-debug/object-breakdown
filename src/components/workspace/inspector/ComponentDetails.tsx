@@ -146,13 +146,13 @@ function getApplicableStandards(component: ComponentNode, objectData?: ObjectBre
       { code: 'ASTM F38', title: 'Standard Specification for Small Unmanned Aircraft System Airworthiness', organization: 'ASTM International' },
       { code: 'ISO 21384-3', title: 'Unmanned aircraft systems — Operational procedures and reliability', organization: 'ISO' }
     );
-  } else if (objId === 'car-engine' || category.includes('engine') || category.includes('powertrain') || compId.includes('turbo')) {
+  } else if (objId === 'twin-turbo-v8' || objId === 'car-engine' || category.includes('engine') || category.includes('powertrain') || compId.includes('turbo') || compId.startsWith('v8-')) {
     standards.push(
-      { code: 'SAE J1826', title: 'Turbocharger Gas Stand Test Code — Compressor & Turbine Maps', organization: 'SAE International' },
-      { code: 'SAE J1349', title: 'Engine Power Test Code — Spark Ignition and Compression Ignition', organization: 'SAE International' },
-      { code: 'ISO 1940-1 (G 0.4)', title: 'Mechanical Vibration — Balance quality for high-speed turbocharger rotors', organization: 'ISO' },
-      { code: 'ISO 7967-1', title: 'Reciprocating internal combustion engines — Vocabulary and components', organization: 'ISO' },
-      { code: 'ASTM A319 / A439', title: 'Gray & Austenitic Ductile Iron Castings for Elevated Temperatures (Ni-Resist)', organization: 'ASTM' }
+      { code: 'SAE J1349', title: 'Engine Power Test Code — Spark Ignition Net Power & Boost Normalization', organization: 'SAE International' },
+      { code: 'SAE J1826', title: 'Turbocharger Gas Stand Test Code — Compressor & Turbine Efficiency Maps', organization: 'SAE International' },
+      { code: 'SFI 18.1 / 29.1', title: 'SFI Motorsports Specification — Harmonic Vibration Dampers & Chromoly Flywheel Containment', organization: 'SFI Foundation' },
+      { code: 'ISO 1940-1 (G 0.4)', title: 'Mechanical Vibration — Balance quality for rotating V8 & mirror turbo assemblies', organization: 'ISO' },
+      { code: 'AMS 4027 / 6414', title: 'Aerospace Material Specifications — 6061-T6 Billet Forgings & Vacuum-Melted 4340 Steel', organization: 'SAE AMS' }
     );
   } else if (objId === 'electric-motor' || category.includes('motor') || category.includes('magnetic')) {
     standards.push(
@@ -204,8 +204,10 @@ function findMatchingEquation(
       (compText.includes('rotor') && (eqText.includes('rotor') || eqText.includes('thrust') || eqText.includes('motor'))) ||
       (compText.includes('motor') && eqText.includes('motor')) ||
       (compText.includes('stator') && (eqText.includes('torque') || eqText.includes('power'))) ||
-      (compText.includes('piston') && (eqText.includes('otto') || eqText.includes('pressure') || eqText.includes('work'))) ||
-      (compText.includes('crankshaft') && (eqText.includes('torque') || eqText.includes('crank'))) ||
+      (compText.includes('piston') && (eqText.includes('otto') || eqText.includes('pressure') || eqText.includes('work') || eqText.includes('inertial'))) ||
+      (compText.includes('crankshaft') && (eqText.includes('torque') || eqText.includes('crank') || eqText.includes('horsepower'))) ||
+      ((compText.includes('fuel') || compText.includes('head') || compText.includes('billet') || compText.includes('flywheel') || compText.includes('sump')) && (eqText.includes('horsepower') || eqText.includes('boost'))) ||
+      ((compText.includes('turbo') || compText.includes('compressor')) && (eqText.includes('discharge') || eqText.includes('horsepower') || eqText.includes('compressor'))) ||
       (compText.includes('propeller') && eqText.includes('thrust')) ||
       (compText.includes('battery') && eqText.includes('power')) ||
       (compText.includes('pen') && (eqText.includes('capillary') || eqText.includes('flow') || eqText.includes('stress'))) ||
@@ -487,6 +489,8 @@ export const ComponentDetails: React.FC<ComponentDetailsProps> = ({
                       ? m.operatingTemp
                       : objectData?.id === 'mri-machine'
                       ? '4.2 K (-268.95°C) to +68°C'
+                      : objectData?.id === 'twin-turbo-v8'
+                      ? '-10°C to +920°C (Cryo-E85 Intake to EGT Turbine)'
                       : objectData?.id === 'car-engine'
                       ? '-40°C to +220°C ambient'
                       : '-20°C to +85°C standard'
