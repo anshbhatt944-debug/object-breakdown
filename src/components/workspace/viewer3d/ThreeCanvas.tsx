@@ -838,11 +838,11 @@ export const ThreeCanvas: React.FC<ThreeCanvasProps> = ({
         }
       }
       isWatchRef.current = objectData.id === 'wristwatch';
+      const isDenseScan = isWatchRef.current || objectData.id === 'twin-turbo-v8';
 
-      // The watch has a high triangle count and dozens of independently moving
-      // parts. Its self-shadow pass costs more than the main render pass while
-      // exploded, so keep the studio lighting but disable per-part shadow maps.
-      if (isWatchRef.current) {
+      // High-triangle models (>300k–1.9M tris) skip per-part shadow passes so
+      // studio framerate stays smooth across both assembled & exploded views.
+      if (isDenseScan) {
         result.rootGroup.traverse((child) => {
           if ((child as THREE.Mesh).isMesh) {
             const mesh = child as THREE.Mesh;
@@ -903,6 +903,10 @@ export const ThreeCanvas: React.FC<ThreeCanvasProps> = ({
             framingSet.assembledFraming.distance = Math.max(framingSet.assembledFraming.distance * 1.58, 12.8);
             framingSet.explodedFraming.distance = Math.max(framingSet.explodedFraming.distance * 1.72, 19.2);
           }
+          if (objectData.id === 'twin-turbo-v8') {
+            framingSet.assembledFraming.distance = Math.max(framingSet.assembledFraming.distance * 1.48, 8.8);
+            framingSet.explodedFraming.distance = Math.max(framingSet.explodedFraming.distance * 1.56, 16.4);
+          }
           assembledFramingRef.current = framingSet.assembledFraming;
           explodedFramingRef.current = framingSet.explodedFraming;
 
@@ -932,6 +936,10 @@ export const ThreeCanvas: React.FC<ThreeCanvasProps> = ({
           // 3/4 architectural side-front view — reveals every coaxial magnet ring and the patient couch cleanly aligned
           cameraRotationRef.current.spherical.theta = Math.PI / 3.1;
           cameraRotationRef.current.spherical.phi = Math.PI / 2.55;
+        } else if (objectData.id === 'twin-turbo-v8') {
+          // Bold 3/4 front-above showcase revealing twin mirror turbos, Alien fuel rails, V-heads, and damper drive
+          cameraRotationRef.current.spherical.theta = Math.PI / 3.8;
+          cameraRotationRef.current.spherical.phi = Math.PI / 2.65;
         } else {
           cameraRotationRef.current.spherical.theta = Math.PI / 4;
           cameraRotationRef.current.spherical.phi = Math.PI / 2.6;
@@ -1372,9 +1380,151 @@ export const ThreeCanvas: React.FC<ThreeCanvasProps> = ({
                 }
               });
             }
+          } else if (currentModelId === 'twin-turbo-v8') {
+            // Live dyno throttle-blip rev cycle (crankPhase strictly monotonically increases; revSurge peaks during boost pull)
+            const crankTheta = kTime * 4.5 + 1.8 * Math.sin(kTime * 0.85);
+            const camTheta = crankTheta * 0.5;
+            const revSurge = Math.pow(0.5 + 0.5 * Math.cos(kTime * 0.85), 2);
+
+            if (id === 'v8-front-serpentine') {
+              // Spin all 7 concentric CNC billet pulley rotors on their exact fitted CAD axes (0.000mm wobble!)
+              info.mesh.traverse((child) => {
+                if (child.userData?.v8Anim === 'pulley') {
+                  child.rotation.z = crankTheta * (child.userData.pulleyRatio as number);
+                }
+              });
+            } else if (id === 'v8-intake-plenum') {
+              // Live 105mm CNC brass throttle butterfly & incoming boost charge air rings
+              info.mesh.traverse((child) => {
+                if (child.name === 'v8-throttle-butterfly') {
+                  child.rotation.x = 0.20 + revSurge * 1.15;
+                } else if (child.userData?.v8Anim === 'boostRing') {
+                  const phase = ((kTime * (1.2 + revSurge * 1.4)) + (child.userData.phaseOffset as number)) % 1;
+                  child.position.z = 0.055 - phase * 0.085;
+                  const s = 1.15 - phase * 0.45;
+                  child.scale.set(s, s, 1);
+                  const mat = (child as THREE.Mesh).material as THREE.MeshBasicMaterial;
+                  if (mat) {
+                    mat.opacity = Math.sin(phase * Math.PI) * (0.28 + revSurge * 0.48);
+                  }
+                }
+              });
+            } else if (id === 'v8-turbo-housing-left' || id === 'v8-turbo-housing-right') {
+              // Counter-rotating 76mm rear compressor stars & pulsing exhaust turbine heat jet plumes
+              const sign = id === 'v8-turbo-housing-left' ? 1 : -1;
+              info.mesh.traverse((child) => {
+                if (child.name === 'v8-ext-wheel-l' || child.name === 'v8-ext-wheel-r') {
+                  child.rotation.z = sign * crankTheta * 3.8;
+                } else if (child.name === 'v8-ext-exhaust-plume') {
+                  const flicker = 0.88 + revSurge * 0.55 + Math.sin(kTime * 26.0 + sign) * 0.12;
+                  child.scale.set(0.9 + revSurge * 0.35, 0.9 + revSurge * 0.35, flicker);
+                  const mat = (child as THREE.Mesh).material as THREE.MeshBasicMaterial;
+                  if (mat) {
+                    mat.opacity = 0.14 + revSurge * 0.34;
+                  }
+                }
+              });
+            } else if (id === 'v8-turbo-header-left' || id === 'v8-turbo-header-right') {
+              // Subtle realistic 321SS exhaust header thermal glow pulsing with boost load
+              if (viewModeRef.current === 'solid') {
+                const mat = (info.mesh as THREE.Mesh).material as THREE.MeshPhysicalMaterial;
+                if (mat && mat.emissive) {
+                  mat.emissive.set('#c2410c');
+                  mat.emissiveIntensity = 0.03 + revSurge * 0.18;
+                }
+              }
+            } else if (
+              id === 'v8-billet-crankshaft' ||
+              id === 'v8-flywheel-clutch' ||
+              id === 'v8-crank-damper-pulley'
+            ) {
+              // Synchronized 1:1 crankshaft rotary speed around Z centerline
+              info.mesh.rotation.z = info.baseRotation.z + crankTheta;
+            } else if (id === 'v8-forged-pistons-rods') {
+              // Live 427 cu in slider-crank reciprocating pistons & articulating H-beam connecting rods (1-8-7-2-6-5-4-3)
+              info.mesh.traverse((child) => {
+                const ud = child.userData;
+                if (ud && ud.v8Anim === 'cylUnit') {
+                  const psi = crankTheta + (ud.throwAngle as number) - (ud.bankAngle as number);
+                  const r = ud.rCrank as number;
+                  const L = ud.lRod as number;
+                  const pinX = -r * Math.sin(psi);
+                  const pinY = r * Math.cos(psi);
+                  const dy = Math.sqrt(Math.max(1e-6, L * L - pinX * pinX));
+                  const yWrist = pinY + dy;
+                  const rodRotZ = Math.atan2(pinX, dy);
+                  for (let ci = 0; ci < child.children.length; ci++) {
+                    const part = child.children[ci];
+                    if (part.name === 'v8-conrod') {
+                      part.position.x = pinX;
+                      part.position.y = pinY;
+                      part.rotation.z = rodRotZ;
+                    } else if (part.name === 'v8-piston') {
+                      part.position.y = yWrist;
+                    }
+                  }
+                }
+              });
+            } else if (id === 'v8-cylinder-head-left' || id === 'v8-cylinder-head-right') {
+              // Live 0.5x cam-phased Titanium/Inconel valves, compressing dual conical springs & Jesel shaft rockers
+              info.mesh.traverse((child) => {
+                const ud = child.userData;
+                if (!ud || !ud.v8Anim) return;
+                const open = Math.pow(Math.max(0, Math.cos(camTheta - (ud.phase as number))), 5);
+                if (ud.v8Anim === 'valve') {
+                  child.position.y = (ud.baseY as number) - open * 0.0085;
+                } else if (ud.v8Anim === 'spring') {
+                  child.scale.y = 1.0 - open * 0.24;
+                  child.position.y = (ud.baseY as number) - open * 0.0022;
+                } else if (ud.v8Anim === 'rocker') {
+                  child.rotation.z = (ud.sideSign as number) * open * 0.18;
+                }
+              });
+            } else if (id === 'v8-solid-roller-camshaft') {
+              // True 0.5x 4-stroke inner camshaft rotor + upright reciprocating roller lifters
+              info.mesh.traverse((child) => {
+                if (child.name === 'v8-cam-rotor') {
+                  child.rotation.z = camTheta;
+                } else {
+                  const ud = child.userData;
+                  if (ud && ud.v8Anim === 'lifter') {
+                    const lift = Math.pow(Math.max(0, Math.cos(camTheta - (ud.phase as number))), 5);
+                    child.position.y = (ud.baseY as number) + lift * 0.008;
+                  }
+                }
+              });
+            } else if (id === 'v8-dry-sump-drive') {
+              // Spin only the HTD cogged pulley sprocket while keeping the 5-stage pump housing stationary
+              info.mesh.traverse((child) => {
+                if (child.name === 'v8-dry-sump-sprocket') {
+                  child.rotation.z = camTheta;
+                }
+              });
+            } else if (id === 'v8-timing-gear-set') {
+              // Synchronized 2:1 double-row timing sprocket ratio (chain guide remains static)
+              info.mesh.traverse((child) => {
+                if (child.name === 'v8-cam-sprocket') {
+                  child.rotation.z = camTheta;
+                } else if (child.name === 'v8-crank-sprocket') {
+                  child.rotation.z = crankTheta;
+                }
+              });
+            } else if (id === 'v8-turbo-cartridge-left' || id === 'v8-turbo-cartridge-right') {
+              // Mirror-image counter-rotating 76mm billet compressor impeller wheels
+              const sign = id === 'v8-turbo-cartridge-left' ? 1 : -1;
+              info.mesh.traverse((child) => {
+                if (child.name === 'v8-turbo-wheel-l' || child.name === 'v8-turbo-wheel-r') {
+                  child.rotation.z = sign * crankTheta * 3.8;
+                }
+              });
+            }
           }
         }
       });
+
+      if (activeRootGroupRef.current) {
+        activeRootGroupRef.current.rotation.z = 0;
+      }
 
       // Stage 2: split substantial real meshes inside semantic groups.
       progressiveSubpartsRef.current.forEach((subpart) => {
