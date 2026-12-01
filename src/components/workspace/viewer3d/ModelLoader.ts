@@ -14,6 +14,20 @@ import {
   createMRIPassiveShimArray,
   createMRIGradientCoilCylinder,
   createMRIBirdcageRFCoil,
+  createV8BlockCoreArchitecture,
+  createV8CylinderHeadAssembly,
+  createV8TimingChainSet,
+  createV8Crankshaft,
+  createV8PistonRodPack,
+  createV8Camshaft,
+  createV8DualFuelRails,
+  createV8MirrorTurbo,
+  createV8DamperPulley,
+  createV8DrySumpDrive,
+  createV8FlywheelClutch,
+  createV8ThrottleIntakeVisuals,
+  createV8ExteriorTurboVisuals,
+  createV8PrecisionPulleyFace,
 } from './proceduralMeshes';
 import {
   getCastAluminumNormalMap,
@@ -405,6 +419,77 @@ function registerMesh(
     }
   }
 
+  // Authentic Motorsport PBR Shaders & Fast BBox-Strided Raycast for Twin-Turbo V8
+  // Uses calibrated vertex RGB multi-tone shading baked directly into GLB COLOR_0 (belts, copper stator, two-tone fins/turbos)
+  if (objectId === 'twin-turbo-v8') {
+    const hasVCol = Boolean(mesh.geometry?.getAttribute('color'));
+    const matConfig: Record<string, { color: string; roughness: number; metalness: number; clearcoat: number }> = {
+      'v8-intake-plenum': { color: '#ffffff', roughness: 0.18, metalness: 0.90, clearcoat: 0.78 },
+      'v8-valve-cover-left': { color: '#ffffff', roughness: 0.24, metalness: 0.72, clearcoat: 0.76 },
+      'v8-valve-cover-right': { color: '#ffffff', roughness: 0.24, metalness: 0.72, clearcoat: 0.76 },
+      'v8-turbo-header-left': { color: '#ffffff', roughness: 0.26, metalness: 0.86, clearcoat: 0.50 },
+      'v8-turbo-header-right': { color: '#ffffff', roughness: 0.26, metalness: 0.86, clearcoat: 0.50 },
+      'v8-turbo-housing-left': { color: '#ffffff', roughness: 0.24, metalness: 0.88, clearcoat: 0.62 },
+      'v8-turbo-housing-right': { color: '#ffffff', roughness: 0.24, metalness: 0.88, clearcoat: 0.62 },
+      'v8-front-serpentine': { color: '#ffffff', roughness: 0.26, metalness: 0.82, clearcoat: 0.52 },
+      'v8-rear-bellhousing': { color: '#ffffff', roughness: 0.30, metalness: 0.82, clearcoat: 0.32 },
+      'v8-dry-sump-pan': { color: '#ffffff', roughness: 0.34, metalness: 0.76, clearcoat: 0.40 },
+      'v8-billet-block': { color: '#ffffff', roughness: 0.22, metalness: 0.88, clearcoat: 0.45 },
+    };
+    const spec = matConfig[compId] || matConfig['v8-billet-block'];
+    mesh.material = new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color(hasVCol ? spec.color : '#cbd5e1'),
+      vertexColors: hasVCol,
+      roughness: spec.roughness,
+      metalness: spec.metalness,
+      clearcoat: spec.clearcoat,
+      clearcoatRoughness: 0.14,
+      reflectivity: 0.92,
+      side: THREE.DoubleSide,
+    });
+
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    if (mesh.geometry && mesh.geometry.attributes.position.count > 20000) {
+      if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+      mesh.raycast = function (raycaster: THREE.Raycaster, intersects: THREE.Intersection[]) {
+        if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+        const invMat = new THREE.Matrix4().copy(mesh.matrixWorld).invert();
+        const localRay = raycaster.ray.clone().applyMatrix4(invMat);
+        if (!mesh.geometry.boundingBox || !localRay.intersectsBox(mesh.geometry.boundingBox)) return;
+
+        // Strided triangle probe keeps ~100k–260k-tri partitioned scan chunks responsive (< 0.5 ms) on hover
+        const pos = mesh.geometry.attributes.position;
+        const idx = mesh.geometry.index;
+        const a = new THREE.Vector3();
+        const b = new THREE.Vector3();
+        const c = new THREE.Vector3();
+        const hit = new THREE.Vector3();
+        let bestDist = Infinity;
+        let bestPt: THREE.Vector3 | null = null;
+        if (idx) {
+          const arr = idx.array;
+          for (let i = 0; i < arr.length; i += 27) {
+            a.fromBufferAttribute(pos, arr[i]);
+            b.fromBufferAttribute(pos, arr[i + 1]);
+            c.fromBufferAttribute(pos, arr[i + 2]);
+            if (localRay.intersectTriangle(a, b, c, false, hit)) {
+              const wPt = hit.clone().applyMatrix4(mesh.matrixWorld);
+              const d = wPt.distanceTo(raycaster.ray.origin);
+              if (d < bestDist && d >= raycaster.near && d <= raycaster.far) {
+                bestDist = d;
+                bestPt = wPt;
+              }
+            }
+          }
+          if (bestPt) {
+            intersects.push({ distance: bestDist, point: bestPt, object: mesh });
+          }
+        }
+      };
+    }
+  }
+
   const originalMats = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
   originalMats.set(
     mesh,
@@ -425,6 +510,7 @@ function registerMesh(
   const explodeStart = mapping?.explodeStart ?? Math.min(0.55, sequenceIndex * (0.48 / Math.max(sequenceCount - 1, 1)));
   const explodeEnd = mapping?.explodeEnd ?? Math.min(1, explodeStart + 0.52);
 
+  mesh.userData.glbNodeName = mesh.name;
   mesh.name = compId;
   mesh.userData.componentId = compId;
   mesh.userData.basePosition = mesh.position.clone();
@@ -1533,6 +1619,338 @@ function addMRIEngineeringInternals(
   });
 }
 
+/**
+ * Populates the hollow internal V8 core of twin_turbo_v8.glb with
+ * CNC-machined rotating, valvetrain, mirror-turbo impeller, fuel-rail, and dry-sump internals
+ * emerging strictly along clean coaxial and V-bank gap trajectories between the parted GLB sections.
+ */
+function addTwinTurboV8Internals(
+  objectData: ObjectBreakdownData,
+  rootGroup: THREE.Group,
+  componentMap: Map<string, LoadedComponentMeshInfo>,
+) {
+  if (objectData.id !== 'twin-turbo-v8') return;
+
+  // 1. Mount 7 mathematically concentric CNC billet rotor faces inside the exact least-squares
+  // fitted circular pulley cups of Front_Serpentine_Drive (zero scan wobble & intact stationary belts!)
+  const pulleySpecs = [
+    { name: 'CrankDamper',    cx:  0.0005, cy: 0.2319, cz: 0.427, radius: 0.082, spokes: 6, ratio:  1.00, accentHex: '#0284c7', hasTimingTicks: true },
+    { name: 'WaterPump',      cx:  0.0086, cy: 0.4461, cz: 0.451, radius: 0.066, spokes: 6, ratio: -1.25, accentHex: '#94a3b8' },
+    { name: 'LeftUpperPS',    cx: -0.2459, cy: 0.5615, cz: 0.483, radius: 0.062, spokes: 5, ratio:  1.45, accentHex: '#991b1b' },
+    { name: 'LeftLowerIdler', cx: -0.1320, cy: 0.3078, cz: 0.445, radius: 0.043, spokes: 5, ratio: -2.20, accentHex: '#64748b' },
+    { name: 'Alternator',     cx:  0.2054, cy: 0.5546, cz: 0.453, radius: 0.040, spokes: 6, ratio:  2.40, accentHex: '#d97706' },
+    { name: 'RightMidIdler',  cx:  0.1459, cy: 0.4119, cz: 0.462, radius: 0.041, spokes: 5, ratio: -1.95, accentHex: '#64748b' },
+    { name: 'RightLowAcc',    cx:  0.1940, cy: 0.2849, cz: 0.437, radius: 0.072, spokes: 5, ratio:  1.35, accentHex: '#94a3b8' },
+  ];
+  const serpInfo = componentMap.get('v8-front-serpentine');
+  if (serpInfo) {
+    pulleySpecs.forEach((ps) => {
+      const spinner = createV8PrecisionPulleyFace(ps);
+      spinner.position.set(ps.cx, ps.cy, ps.cz);
+      spinner.traverse((c) => {
+        c.userData.componentId = 'v8-front-serpentine';
+        if ((c as THREE.Mesh).isMesh) {
+          const m = c as THREE.Mesh;
+          m.castShadow = false;
+          m.receiveShadow = false;
+          serpInfo.originalMaterials.set(
+            m,
+            Array.isArray(m.material) ? m.material.map((mat) => mat.clone()) : m.material.clone()
+          );
+        }
+      });
+      serpInfo.mesh.add(spinner);
+    });
+  }
+
+  // 2. Attach animated 105mm brass butterfly throttle plate centered strictly inside fitted bore (-0.0005, 0.6513)
+  const intakeInfo = componentMap.get('v8-intake-plenum');
+  if (intakeInfo) {
+    const throttleRig = createV8ThrottleIntakeVisuals();
+    throttleRig.position.set(-0.0005, 0.6513, 0.388);
+    throttleRig.traverse((c) => {
+      c.userData.componentId = 'v8-intake-plenum';
+      if ((c as THREE.Mesh).isMesh) {
+        const m = c as THREE.Mesh;
+        m.castShadow = false;
+        m.receiveShadow = false;
+        intakeInfo.originalMaterials.set(
+          m,
+          Array.isArray(m.material) ? m.material.map((mat) => mat.clone()) : m.material.clone()
+        );
+      }
+    });
+    intakeInfo.mesh.add(throttleRig);
+  }
+
+  // 3. Attach counter-rotating 76mm inducer stars & warm exhaust heat plumes on rear mirror turbo mouths
+  (
+    [
+      ['v8-turbo-housing-left', -1, -0.328],
+      ['v8-turbo-housing-right', 1, 0.328],
+    ] as const
+  ).forEach(([compId, side, cx]) => {
+    const housingInfo = componentMap.get(compId);
+    if (!housingInfo) return;
+    const extVis = createV8ExteriorTurboVisuals(side);
+    extVis.position.set(cx, 0.223, -0.478);
+    extVis.traverse((c) => {
+      c.userData.componentId = compId;
+      if ((c as THREE.Mesh).isMesh) {
+        const m = c as THREE.Mesh;
+        m.castShadow = false;
+        m.receiveShadow = false;
+        housingInfo.originalMaterials.set(
+          m,
+          Array.isArray(m.material) ? m.material.map((mat) => mat.clone()) : m.material.clone()
+        );
+      }
+    });
+    housingInfo.mesh.add(extVis);
+  });
+
+  // Populate Billet_V8_Engine_Block directly centered at true crank axis [0, 0.250, -0.01]
+  // with 8x full-diameter Darton sleeves, closed cylinder decks & 5x 6-bolt main saddles.
+  const blockInfo = componentMap.get('v8-billet-block');
+  if (blockInfo) {
+    const blockCore = createV8BlockCoreArchitecture();
+    blockCore.position.set(0, 0.250, -0.01);
+    blockCore.traverse((c) => {
+      c.userData.componentId = 'v8-billet-block';
+      if ((c as THREE.Mesh).isMesh) {
+        const m = c as THREE.Mesh;
+        m.castShadow = false;
+        m.receiveShadow = false;
+        blockInfo.originalMaterials.set(
+          m,
+          Array.isArray(m.material) ? m.material.map((mat) => mat.clone()) : m.material.clone()
+        );
+      }
+    });
+    blockInfo.mesh.add(blockCore);
+  }
+
+  const subsystems: Array<{
+    id: string;
+    group: THREE.Group;
+    displayName: string;
+    category: string;
+    color: string;
+    position: [number, number, number];
+    explodeVector: [number, number, number];
+    explodeStart: number;
+    explodeEnd: number;
+    revealThreshold: number;
+    assemblyDepth: number;
+    supplemental?: boolean;
+  }> = [
+    {
+      id: 'v8-dual-fuel-rails',
+      group: createV8DualFuelRails(),
+      displayName: '16-Injector CNC Dual-Fuel Rails (91 Oct + E85 Octane-on-Demand)',
+      category: 'Dual-Fuel Injection Architecture',
+      color: '#ef4444',
+      position: [0, 0.475, -0.01],
+      explodeVector: [0, 0.36, 0],
+      explodeStart: 0.14,
+      explodeEnd: 0.68,
+      revealThreshold: 0.14,
+      assemblyDepth: 1,
+    },
+    {
+      id: 'v8-cylinder-head-left',
+      group: createV8CylinderHeadAssembly(-1),
+      displayName: 'Left Bank (-45°) CNC Billet 6-Bolt Head, Titanium Valves & MLS Gasket',
+      category: 'Cylinder Heads & Valvetrain',
+      color: '#e2e8f0',
+      position: [-0.163, 0.413, -0.01],
+      explodeVector: [-0.24, 0.23, 0],
+      explodeStart: 0.12,
+      explodeEnd: 0.64,
+      revealThreshold: 0.12,
+      assemblyDepth: 1,
+    },
+    {
+      id: 'v8-cylinder-head-right',
+      group: createV8CylinderHeadAssembly(1),
+      displayName: 'Right Bank (+45°) CNC Billet 6-Bolt Head, Titanium Valves & MLS Gasket',
+      category: 'Cylinder Heads & Valvetrain',
+      color: '#e2e8f0',
+      position: [0.163, 0.413, -0.01],
+      explodeVector: [0.24, 0.23, 0],
+      explodeStart: 0.12,
+      explodeEnd: 0.64,
+      revealThreshold: 0.12,
+      assemblyDepth: 1,
+    },
+    {
+      id: 'v8-solid-roller-camshaft',
+      group: createV8Camshaft(),
+      displayName: 'Gun-Drilled 8620 Tool-Steel Solid-Roller Camshaft & Lifter Set',
+      category: 'Valvetrain Timing & Phasing',
+      color: '#94a3b8',
+      position: [0, 0.390, -0.01],
+      explodeVector: [0, 0.16, 0],
+      explodeStart: 0.18,
+      explodeEnd: 0.72,
+      revealThreshold: 0.20,
+      assemblyDepth: 2,
+    },
+    {
+      id: 'v8-timing-gear-set',
+      group: createV8TimingChainSet(),
+      displayName: 'Billet 9-Keyway Double-Row Timing Chain & Cam/Crank Gear Set',
+      category: 'Camshaft-to-Crank Synchronization',
+      color: '#94a3b8',
+      position: [0, 0.320, 0.205],
+      explodeVector: [0, 0, 0.24],
+      explodeStart: 0.14,
+      explodeEnd: 0.68,
+      revealThreshold: 0.14,
+      assemblyDepth: 2,
+    },
+    {
+      id: 'v8-forged-pistons-rods',
+      group: createV8PistonRodPack(),
+      displayName: '8× Forged 2618 Dish Pistons & Titanium/4340 H-Beam Rods',
+      category: 'Reciprocating Combustion Assembly',
+      color: '#e2e8f0',
+      position: [0, 0.250, -0.01],
+      explodeVector: [0, -0.24, 0],
+      explodeStart: 0.14,
+      explodeEnd: 0.68,
+      revealThreshold: 0.14,
+      assemblyDepth: 1,
+    },
+    {
+      id: 'v8-billet-crankshaft',
+      group: createV8Crankshaft(),
+      displayName: 'Bryant 4340 Billet Counterweighted Cross-Plane Crankshaft',
+      category: 'Rotating Powertrain & Torque Conversion',
+      color: '#cbd5e1',
+      position: [0, 0.250, -0.01],
+      explodeVector: [0, -0.44, 0],
+      explodeStart: 0.16,
+      explodeEnd: 0.72,
+      revealThreshold: 0.16,
+      assemblyDepth: 1,
+    },
+    {
+      id: 'v8-turbo-cartridge-left',
+      group: createV8MirrorTurbo(-1),
+      displayName: 'Left Mirror 76mm Ceramic CHRA, Billet Wheel & 46mm Wastegate',
+      category: 'Turbocharger Rotordynamics',
+      color: '#38bdf8',
+      position: [-0.340, 0.235, -0.380],
+      explodeVector: [-0.64, -0.02, -0.58],
+      explodeStart: 0.14,
+      explodeEnd: 0.72,
+      revealThreshold: 0.14,
+      assemblyDepth: 2,
+      supplemental: true,
+    },
+    {
+      id: 'v8-turbo-cartridge-right',
+      group: createV8MirrorTurbo(1),
+      displayName: 'Right Mirror Counter-Rotating 76mm Ceramic CHRA & 46mm Wastegate',
+      category: 'Turbocharger Rotordynamics',
+      color: '#38bdf8',
+      position: [0.340, 0.235, -0.380],
+      explodeVector: [0.64, -0.02, -0.58],
+      explodeStart: 0.14,
+      explodeEnd: 0.72,
+      revealThreshold: 0.14,
+      assemblyDepth: 2,
+      supplemental: true,
+    },
+    {
+      id: 'v8-dry-sump-drive',
+      group: createV8DrySumpDrive(),
+      displayName: '5-Stage Billet Dry-Sump Scavenge Pump & HTD Cogged Drive',
+      category: 'Dry-Sump Pump Kinematics',
+      color: '#f59e0b',
+      position: [0, 0.250, 0.165],
+      explodeVector: [0, 0, 0.40],
+      explodeStart: 0.16,
+      explodeEnd: 0.72,
+      revealThreshold: 0.18,
+      assemblyDepth: 2,
+    },
+    {
+      id: 'v8-crank-damper-pulley',
+      group: createV8DamperPulley(),
+      displayName: 'ATI Super Damper Harmonic Balancer & 8-Rib Pulley Hub',
+      category: 'Torsional Damping & Snout Drive',
+      color: '#0ea5e9',
+      position: [0, 0.250, 0.230],
+      explodeVector: [0, 0, 0.86],
+      explodeStart: 0.12,
+      explodeEnd: 0.68,
+      revealThreshold: 0.12,
+      assemblyDepth: 1,
+    },
+    {
+      id: 'v8-flywheel-clutch',
+      group: createV8FlywheelClutch(),
+      displayName: 'SFI 29.1 Billet Chromoly Flywheel & Twin Carbon Clutch',
+      category: 'Driveline Torque Coupling',
+      color: '#dc2626',
+      position: [0, 0.250, -0.320],
+      explodeVector: [0, 0, -0.82],
+      explodeStart: 0.14,
+      explodeEnd: 0.70,
+      revealThreshold: 0.14,
+      assemblyDepth: 1,
+      supplemental: true,
+    },
+  ];
+
+  subsystems.forEach((sub) => {
+    sub.group.position.set(...sub.position);
+    sub.group.name = sub.id;
+    sub.group.userData.componentId = sub.id;
+    if (sub.supplemental) {
+      sub.group.userData.supplemental = true;
+    }
+    rootGroup.add(sub.group);
+
+    const childMeshes: THREE.Mesh[] = [];
+    const originalMaterials = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
+    sub.group.traverse((c) => {
+      if ((c as THREE.Mesh).isMesh) {
+        const m = c as THREE.Mesh;
+        m.userData.componentId = sub.id;
+        m.castShadow = false;
+        m.receiveShadow = false;
+        childMeshes.push(m);
+        originalMaterials.set(
+          m,
+          Array.isArray(m.material) ? m.material.map((mat) => mat.clone()) : m.material.clone()
+        );
+      }
+    });
+
+    componentMap.set(sub.id, {
+      mesh: sub.group,
+      componentId: sub.id,
+      displayName: sub.displayName,
+      category: sub.category,
+      basePosition: sub.group.position.clone(),
+      baseRotation: sub.group.rotation.clone(),
+      baseScale: sub.group.scale.clone(),
+      explodeVector: new THREE.Vector3(...sub.explodeVector),
+      explodedRotation: sub.group.rotation.clone(),
+      explodeStart: sub.explodeStart,
+      explodeEnd: sub.explodeEnd,
+      revealThreshold: sub.revealThreshold,
+      assemblyDepth: sub.assemblyDepth,
+      originalMaterials,
+      sourceMeshes: childMeshes,
+      color: sub.color,
+    });
+  });
+}
+
 function buildProceduralFallback(
   objectData: ObjectBreakdownData,
   viewMode: ViewMode3D,
@@ -1661,6 +2079,7 @@ export async function load3DModelForObject(
       addPenEngineeringInternals(objectData, rootGroup, componentMap, viewMode);
       addTurbochargerEngineeringInternals(objectData, rootGroup, componentMap, viewMode);
       addMRIEngineeringInternals(objectData, rootGroup, componentMap);
+      addTwinTurboV8Internals(objectData, rootGroup, componentMap);
     } catch (e) {
       console.warn(`Could not load GLTF model for ${objectData.id}, using procedural fallback`, e);
       buildProceduralFallback(objectData, viewMode, rootGroup, componentMap);
