@@ -1723,3 +1723,1016 @@ export function createMRIBirdcageRFCoil(): THREE.Group {
   return group;
 }
 
+/**
+ * Twin-Turbo V8 Precision Internal Core Generators (427 cu in / 7.0L True-Scale)
+ * Calibrated at 1.0 raw unit = 1,000 mm centered around true crankshaft axis Y = 0.250:
+ *   - Bore: 94 mm honed forged 2618 crowns inside 104 mm Darton sleeves (Z throws @ ±0.053, ±0.159)
+ *   - Stroke: r = 0.042 (84 mm throw) + L = 0.138 H-Beam Conrods w/ live slider-crank articulation
+ *   - Cross-plane GM LS firing order: 1-8-7-2-6-5-4-3
+ */
+const V8_THROW_Z = [-0.159, -0.053, 0.053, 0.159];
+// Cross-plane crankpin phases (Front->Rear): Pin 1 (0 deg), Pin 2 (90 deg), Pin 3 (270 deg), Pin 4 (180 deg)
+const V8_PIN_ANGLES = [0, Math.PI / 2, (3 * Math.PI) / 2, Math.PI];
+
+export function createV8BlockCoreArchitecture(): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'v8-block-core-internals';
+
+  const sleeveIronMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#64748b'),
+    metalness: 0.88,
+    roughness: 0.24,
+  });
+  const boreHoneMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#1a202c'),
+    metalness: 0.72,
+    roughness: 0.44,
+  });
+  const billetWebMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#cbd5e1'),
+    metalness: 0.90,
+    roughness: 0.20,
+    clearcoat: 0.45,
+  });
+  const mainCapMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#475569'),
+    metalness: 0.88,
+    roughness: 0.26,
+  });
+  const studBronzeMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#d97706'),
+    metalness: 0.90,
+    roughness: 0.18,
+    clearcoat: 0.60,
+  });
+
+  // Central valley lifter web & cam bearing tunnel spanning full block core length
+  const valleyFloorGeo = new THREE.BoxGeometry(0.088, 0.016, 0.415);
+  valleyFloorGeo.translate(0, 0.168, 0);
+  group.add(new THREE.Mesh(valleyFloorGeo, billetWebMat));
+
+  // 5x 6-bolt billet main bearing saddles & ARP main stud nuts seated cleanly under crank Y_local = 0
+  [-0.205, -0.106, 0, 0.106, 0.205].forEach((z) => {
+    const saddleGeo = new THREE.BoxGeometry(0.150, 0.026, 0.020);
+    saddleGeo.translate(0, -0.028, z);
+    group.add(new THREE.Mesh(saddleGeo, mainCapMat));
+
+    [-0.048, 0.048].forEach((sx) => {
+      const nutGeo = new THREE.CylinderGeometry(0.006, 0.006, 0.010, 6);
+      nutGeo.translate(sx, -0.043, z);
+      group.add(new THREE.Mesh(nutGeo, studBronzeMat));
+    });
+  });
+
+  // Dual ±45° cylinder banks with 8x full-size Darton ductile-iron plateau-honed sleeves
+  [-1, 1].forEach((bank) => {
+    const bankGroup = new THREE.Group();
+    bankGroup.rotation.z = bank === -1 ? Math.PI / 4 : -Math.PI / 4;
+    const zStagger = bank === 1 ? 0.014 : 0;
+
+    // Closed-deck CNC cylinder head mating deck plate
+    const deckGeo = new THREE.BoxGeometry(0.118, 0.012, 0.425);
+    deckGeo.translate(0, 0.204, zStagger * 0.5);
+    bankGroup.add(new THREE.Mesh(deckGeo, billetWebMat));
+
+    V8_THROW_Z.forEach((zBase) => {
+      const z = zBase + zStagger;
+      // Full-diameter Darton ductile iron dry sleeve (outer r=0.051 / Ø 102 mm)
+      const sleeveOuterGeo = new THREE.CylinderGeometry(0.051, 0.050, 0.112, 28);
+      sleeveOuterGeo.translate(0, 0.152, z);
+      bankGroup.add(new THREE.Mesh(sleeveOuterGeo, sleeveIronMat));
+
+      // Dark cross-hatched inner cylinder bore liner (Ø 94 mm honed bore)
+      const boreGeo = new THREE.CylinderGeometry(0.0468, 0.0468, 0.114, 26);
+      boreGeo.translate(0, 0.153, z);
+      bankGroup.add(new THREE.Mesh(boreGeo, boreHoneMat));
+
+      // 6-bolt ARP head stud perimeter bosses
+      [-0.052, 0.052].forEach((sx) => {
+        const studGeo = new THREE.CylinderGeometry(0.0045, 0.0045, 0.016, 6);
+        studGeo.translate(sx, 0.214, z);
+        bankGroup.add(new THREE.Mesh(studGeo, studBronzeMat));
+      });
+    });
+
+    group.add(bankGroup);
+  });
+
+  return group;
+}
+
+export function createV8CylinderHeadAssembly(side: -1 | 1): THREE.Group {
+  const group = new THREE.Group();
+  group.name = side < 0 ? 'v8-cylinder-head-left' : 'v8-cylinder-head-right';
+
+  const headMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#e2e8f0'),
+    metalness: 0.90,
+    roughness: 0.18,
+    clearcoat: 0.55,
+  });
+  const mlsGasketMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#d97706'),
+    metalness: 0.92,
+    roughness: 0.18,
+    clearcoat: 0.65,
+  });
+  const rockerMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#991b1b'),
+    metalness: 0.72,
+    roughness: 0.22,
+    clearcoat: 0.80,
+  });
+  const springSteelMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#94a3b8'),
+    metalness: 0.92,
+    roughness: 0.16,
+  });
+  const retainerMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#0284c7'),
+    metalness: 0.75,
+    roughness: 0.20,
+  });
+  const inconelValveMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#f59e0b'),
+    metalness: 0.88,
+    roughness: 0.22,
+  });
+
+  const bankTilt = new THREE.Group();
+  bankTilt.rotation.z = side < 0 ? Math.PI / 4 : -Math.PI / 4;
+  const zStagger = side > 0 ? 0.014 : 0;
+
+  // Multi-Layer Steel (MLS) + Copper Fire-Ring Head Gasket on deck underside
+  const gasketPlate = new THREE.Mesh(new THREE.BoxGeometry(0.114, 0.004, 0.420), mlsGasketMat);
+  gasketPlate.position.set(0, -0.024, zStagger * 0.5);
+  bankTilt.add(gasketPlate);
+
+  // CNC 6061-T6 Billet Cylinder Head Casting
+  const casting = new THREE.Mesh(new THREE.BoxGeometry(0.108, 0.036, 0.418), headMat);
+  casting.position.set(0, -0.003, zStagger * 0.5);
+  bankTilt.add(casting);
+
+  // Longitudinal Jesel shaft-rocker mounting bar
+  const shaftGeo = new THREE.CylinderGeometry(0.006, 0.006, 0.405, 14);
+  shaftGeo.rotateX(Math.PI / 2);
+  shaftGeo.translate(0, 0.034, zStagger * 0.5);
+  bankTilt.add(new THREE.Mesh(shaftGeo, springSteelMat));
+
+  V8_THROW_Z.forEach((zBase, ci) => {
+    const z = zBase + zStagger;
+
+    // Large Ø 96 mm copper combustion fire-ring around bore chamber
+    const ringGeo = new THREE.TorusGeometry(0.047, 0.0028, 6, 28);
+    ringGeo.rotateX(Math.PI / 2);
+    ringGeo.translate(0, -0.0265, z);
+    bankTilt.add(new THREE.Mesh(ringGeo, mlsGasketMat));
+
+    [
+      { zOff: -0.018, mat: springSteelMat, xOff: -0.018, isExhaust: false, dir: -1 },
+      { zOff: 0.018, mat: inconelValveMat, xOff: 0.018, isExhaust: true, dir: 1 },
+    ].forEach((v, vi) => {
+      // Phase cam lift to match true LS 1-8-7-2-6-5-4-3 4-stroke cycle
+      const phaseRad = V8_PIN_ANGLES[ci] * 0.5 + (side > 0 ? Math.PI * 0.25 : 0) + (v.isExhaust ? 1.85 : 0);
+
+      // Articulated Valve + Retainer group (lifts into chamber when cam lobe opens)
+      const valveGroup = new THREE.Group();
+      valveGroup.name = 'v8-valve-unit';
+      valveGroup.position.set(0, 0, 0);
+      valveGroup.userData = { v8Anim: 'valve', baseY: 0, phase: phaseRad };
+
+      const tulipGeo = new THREE.CylinderGeometry(0.013, 0.005, 0.005, 16);
+      tulipGeo.translate(v.xOff * 0.6, -0.027, z + v.zOff);
+      valveGroup.add(new THREE.Mesh(tulipGeo, v.mat));
+
+      const stemGeo = new THREE.CylinderGeometry(0.003, 0.003, 0.056, 8);
+      stemGeo.translate(v.xOff * 0.85, 0.003, z + v.zOff);
+      valveGroup.add(new THREE.Mesh(stemGeo, v.mat));
+
+      const retGeo = new THREE.CylinderGeometry(0.009, 0.011, 0.0035, 14);
+      retGeo.translate(v.xOff, 0.032, z + v.zOff);
+      valveGroup.add(new THREE.Mesh(retGeo, retainerMat));
+      bankTilt.add(valveGroup);
+
+      // Dual conical valve spring (scales cleanly on compression stroke)
+      const springMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.011, 0.0125, 0.018, 16),
+        springSteelMat
+      );
+      springMesh.position.set(v.xOff, 0.022, z + v.zOff);
+      springMesh.userData = { v8Anim: 'spring', baseY: 0.022, phase: phaseRad };
+      bankTilt.add(springMesh);
+
+      // Crimson Jesel Shaft-Mount Roller Rocker Arm pivoted around longitudinal shaft (0, 0.034, z)
+      const rockerPivot = new THREE.Group();
+      rockerPivot.position.set(0, 0.034, z + v.zOff);
+      rockerPivot.userData = { v8Anim: 'rocker', phase: phaseRad, sideSign: v.xOff > 0 ? 1 : -1 };
+      const armGeo = new THREE.BoxGeometry(0.032, 0.0085, 0.012);
+      armGeo.translate(v.xOff * 0.5, 0.002, 0);
+      rockerPivot.add(new THREE.Mesh(armGeo, rockerMat));
+      bankTilt.add(rockerPivot);
+    });
+  });
+
+  group.add(bankTilt);
+  return group;
+}
+
+export function createV8TimingChainSet(): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'v8-timing-gear-set';
+
+  const billetGearMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#cbd5e1'),
+    metalness: 0.92,
+    roughness: 0.16,
+    clearcoat: 0.60,
+  });
+  const keywayRedMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#991b1b'),
+    metalness: 0.72,
+    roughness: 0.22,
+    clearcoat: 0.80,
+  });
+  const chainMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#1e293b'),
+    metalness: 0.82,
+    roughness: 0.34,
+  });
+  const tensionerMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#d97706'),
+    metalness: 0.84,
+    roughness: 0.25,
+  });
+
+  // Upper 36T Cam Sprocket (at Camshaft center Y = 0.390, local +0.070)
+  const camSprocket = new THREE.Group();
+  camSprocket.name = 'v8-cam-sprocket';
+  camSprocket.position.set(0, 0.070, 0);
+
+  const camWheelGeo = new THREE.CylinderGeometry(0.048, 0.048, 0.014, 30);
+  camWheelGeo.rotateX(Math.PI / 2);
+  camSprocket.add(new THREE.Mesh(camWheelGeo, billetGearMat));
+
+  const camHubGeo = new THREE.CylinderGeometry(0.022, 0.022, 0.018, 20);
+  camHubGeo.rotateX(Math.PI / 2);
+  camSprocket.add(new THREE.Mesh(camHubGeo, keywayRedMat));
+
+  for (let i = 0; i < 20; i++) {
+    const a = (i * Math.PI * 2) / 20;
+    const tGeo = new THREE.BoxGeometry(0.004, 0.006, 0.014);
+    tGeo.rotateZ(a);
+    tGeo.translate(Math.cos(a) * 0.0495, Math.sin(a) * 0.0495, 0);
+    camSprocket.add(new THREE.Mesh(tGeo, billetGearMat));
+  }
+  group.add(camSprocket);
+
+  // Lower 18T Crank Sprocket (at Crankshaft center Y = 0.250, local -0.070)
+  const crankSprocket = new THREE.Group();
+  crankSprocket.name = 'v8-crank-sprocket';
+  crankSprocket.position.set(0, -0.070, 0);
+
+  const crankWheelGeo = new THREE.CylinderGeometry(0.025, 0.025, 0.014, 22);
+  crankWheelGeo.rotateX(Math.PI / 2);
+  crankSprocket.add(new THREE.Mesh(crankWheelGeo, billetGearMat));
+
+  for (let i = 0; i < 12; i++) {
+    const a = (i * Math.PI * 2) / 12;
+    const tGeo = new THREE.BoxGeometry(0.0035, 0.0055, 0.014);
+    tGeo.rotateZ(a);
+    tGeo.translate(Math.cos(a) * 0.0265, Math.sin(a) * 0.0265, 0);
+    crankSprocket.add(new THREE.Mesh(tGeo, billetGearMat));
+  }
+  group.add(crankSprocket);
+
+  [-1, 1].forEach((side) => {
+    const spanGeo = new THREE.BoxGeometry(0.006, 0.148, 0.014);
+    spanGeo.rotateZ(side * -0.165);
+    spanGeo.translate(side * 0.038, 0, 0);
+    group.add(new THREE.Mesh(spanGeo, chainMat));
+  });
+
+  const topArc = new THREE.TorusGeometry(0.051, 0.0045, 6, 22, Math.PI);
+  topArc.translate(0, 0.070, 0);
+  group.add(new THREE.Mesh(topArc, chainMat));
+
+  const botArc = new THREE.TorusGeometry(0.028, 0.0045, 6, 16, Math.PI);
+  botArc.rotateZ(Math.PI);
+  botArc.translate(0, -0.070, 0);
+  group.add(new THREE.Mesh(botArc, chainMat));
+
+  const guideGeo = new THREE.BoxGeometry(0.0085, 0.095, 0.016);
+  guideGeo.translate(0.048, -0.004, 0);
+  group.add(new THREE.Mesh(guideGeo, tensionerMat));
+
+  return group;
+}
+
+export function createV8Crankshaft(): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'v8-billet-crankshaft';
+
+  const steelMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#cbd5e1'),
+    metalness: 0.92,
+    roughness: 0.16,
+    clearcoat: 0.70,
+  });
+  const journalMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#f8fafc'),
+    metalness: 0.96,
+    roughness: 0.08,
+  });
+  const counterweightMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#475569'),
+    metalness: 0.86,
+    roughness: 0.28,
+  });
+
+  // Full-length Bryant VAR 4340 Spine (matches true Y = 0.250 cavity & full bore span)
+  const mainGeo = new THREE.CylinderGeometry(0.020, 0.020, 0.425, 22);
+  mainGeo.rotateX(Math.PI / 2);
+  group.add(new THREE.Mesh(mainGeo, journalMat));
+
+  // 5x Plasma-Nitrided Main Bearing Journals
+  [-0.195, -0.100, 0, 0.100, 0.195].forEach((z) => {
+    const jGeo = new THREE.CylinderGeometry(0.027, 0.027, 0.020, 22);
+    jGeo.rotateX(Math.PI / 2);
+    jGeo.translate(0, 0, z);
+    group.add(new THREE.Mesh(jGeo, steelMat));
+  });
+
+  // 4x Cross-Plane Rod Journals @ true throw radius r = 0.042 (initial phase synced to piston/rod slider-crank)
+  V8_THROW_Z.forEach((z, idx) => {
+    const ang = V8_PIN_ANGLES[idx];
+    const throwGroup = new THREE.Group();
+    throwGroup.rotation.z = ang;
+
+    const pinGeo = new THREE.CylinderGeometry(0.0175, 0.0175, 0.052, 20);
+    pinGeo.rotateX(Math.PI / 2);
+    pinGeo.translate(0, 0.042, z);
+    throwGroup.add(new THREE.Mesh(pinGeo, journalMat));
+
+    // Knife-edge center counterweights balancing bobweight inertia
+    [-0.028, 0.028].forEach((dz) => {
+      const cwGeo = new THREE.BoxGeometry(0.046, 0.082, 0.013);
+      cwGeo.translate(0, -0.011, z + dz);
+      throwGroup.add(new THREE.Mesh(cwGeo, counterweightMat));
+    });
+    group.add(throwGroup);
+  });
+
+  return group;
+}
+
+export function createV8PistonRodPack(): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'v8-forged-pistons-rods';
+
+  const pistonMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#e2e8f0'),
+    metalness: 0.90,
+    roughness: 0.16,
+    clearcoat: 0.60,
+  });
+  const ceramicCrownMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#94a3b8'),
+    metalness: 0.72,
+    roughness: 0.34,
+  });
+  const rodMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#64748b'),
+    metalness: 0.86,
+    roughness: 0.24,
+  });
+  const ringMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#d97706'),
+    metalness: 0.90,
+    roughness: 0.20,
+  });
+  const pinMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#f8fafc'),
+    metalness: 0.96,
+    roughness: 0.08,
+  });
+
+  const R_CRANK = 0.042;
+  const L_ROD = 0.138;
+
+  // 8x Independent Articulated Slider-Crank Cylinder Units (LS Firing Order 1-8-7-2-6-5-4-3)
+  V8_THROW_Z.forEach((zBase, ci) => {
+    const throwAngle = V8_PIN_ANGLES[ci];
+    [-1, 1].forEach((bank) => {
+      const bankAngle = bank < 0 ? Math.PI / 4 : -Math.PI / 4;
+      const z = zBase + (bank > 0 ? 0.014 : 0);
+
+      const unit = new THREE.Group();
+      unit.name = `v8-cyl-unit-${ci}-${bank < 0 ? 'L' : 'R'}`;
+      unit.rotation.z = bankAngle;
+      unit.userData = {
+        v8Anim: 'cylUnit',
+        throwAngle,
+        bankAngle,
+        rCrank: R_CRANK,
+        lRod: L_ROD,
+      };
+
+      // Initial pose at crankTheta = 0 so 0% static view is mathematically assembled
+      const psi = throwAngle - bankAngle;
+      const pinX = -R_CRANK * Math.sin(psi);
+      const pinY = R_CRANK * Math.cos(psi);
+      const yWrist = pinY + Math.sqrt(Math.max(1e-6, L_ROD * L_ROD - pinX * pinX));
+      const rodRotZ = Math.atan2(pinX, Math.sqrt(Math.max(1e-6, L_ROD * L_ROD - pinX * pinX)));
+
+      // 1. Articulated H-Beam Connecting Rod Group (Origin IS Big-End Bearing Center at (pinX, pinY, z))
+      const rodGroup = new THREE.Group();
+      rodGroup.name = 'v8-conrod';
+      rodGroup.position.set(pinX, pinY, z);
+      rodGroup.rotation.z = rodRotZ;
+
+      const bigEndGeo = new THREE.CylinderGeometry(0.023, 0.023, 0.021, 20);
+      bigEndGeo.rotateX(Math.PI / 2);
+      rodGroup.add(new THREE.Mesh(bigEndGeo, rodMat));
+
+      // H-Beam Forged Shank extending strictly from (0, 0) to (0, L_ROD)
+      const shankGeo = new THREE.BoxGeometry(0.017, L_ROD * 0.86, 0.016);
+      shankGeo.translate(0, L_ROD * 0.5, 0);
+      rodGroup.add(new THREE.Mesh(shankGeo, rodMat));
+
+      const smallEndGeo = new THREE.CylinderGeometry(0.013, 0.013, 0.020, 14);
+      smallEndGeo.rotateX(Math.PI / 2);
+      smallEndGeo.translate(0, L_ROD, 0);
+      rodGroup.add(new THREE.Mesh(smallEndGeo, rodMat));
+      unit.add(rodGroup);
+
+      // 2. Full-Scale Ø 92 mm (4.125" Class) Forged 2618 Piston + Ring Pack (Origin IS Wrist Pin Center)
+      const pistonGroup = new THREE.Group();
+      pistonGroup.name = 'v8-piston';
+      pistonGroup.position.set(0, yWrist, z);
+
+      // Tool-steel full-floating wrist pin
+      const wristGeo = new THREE.CylinderGeometry(0.011, 0.011, 0.072, 14);
+      wristGeo.rotateX(Math.PI / 2);
+      pistonGroup.add(new THREE.Mesh(wristGeo, pinMat));
+
+      // Heavy Forged 2618 Skirt + Ring Land Crown (r = 0.0455 -> Ø 91 mm massive piston)
+      const crownGeo = new THREE.CylinderGeometry(0.0455, 0.0455, 0.038, 28);
+      crownGeo.translate(0, 0.008, 0);
+      pistonGroup.add(new THREE.Mesh(crownGeo, pistonMat));
+
+      // Ceramic Thermal-Barrier Top Dish
+      const dishGeo = new THREE.CylinderGeometry(0.036, 0.036, 0.004, 24);
+      dishGeo.translate(0, 0.028, 0);
+      pistonGroup.add(new THREE.Mesh(dishGeo, ceramicCrownMat));
+
+      // Dual High-Boost Compression & Oil Scraper Rings
+      [0.014, 0.020, 0.025].forEach((ry) => {
+        const ringGeo = new THREE.TorusGeometry(0.0458, 0.0024, 6, 28);
+        ringGeo.rotateX(Math.PI / 2);
+        ringGeo.translate(0, ry, 0);
+        pistonGroup.add(new THREE.Mesh(ringGeo, ringMat));
+      });
+
+      unit.add(pistonGroup);
+      group.add(unit);
+    });
+  });
+
+  return group;
+}
+
+export function createV8Camshaft(): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'v8-solid-roller-camshaft';
+
+  const coreMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#475569'),
+    metalness: 0.88,
+    roughness: 0.22,
+  });
+  const lobeMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#f8fafc'),
+    metalness: 0.96,
+    roughness: 0.08,
+    clearcoat: 0.70,
+  });
+  const lifterMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#d97706'),
+    metalness: 0.88,
+    roughness: 0.22,
+  });
+
+  const camRotor = new THREE.Group();
+  camRotor.name = 'v8-cam-rotor';
+
+  const shaftGeo = new THREE.CylinderGeometry(0.014, 0.014, 0.415, 20);
+  shaftGeo.rotateX(Math.PI / 2);
+  camRotor.add(new THREE.Mesh(shaftGeo, coreMat));
+
+  [-0.195, -0.100, 0, 0.100, 0.195].forEach((z) => {
+    const jGeo = new THREE.CylinderGeometry(0.018, 0.018, 0.017, 18);
+    jGeo.rotateX(Math.PI / 2);
+    jGeo.translate(0, 0, z);
+    camRotor.add(new THREE.Mesh(jGeo, lifterMat));
+  });
+
+  for (let i = 0; i < 16; i++) {
+    const z = -0.170 + i * (0.340 / 15);
+    const ang = (i * Math.PI) / 4;
+    const lobeGeo = new THREE.BoxGeometry(0.022, 0.042, 0.011);
+    lobeGeo.rotateZ(ang);
+    lobeGeo.translate(0, 0, z);
+    camRotor.add(new THREE.Mesh(lobeGeo, lobeMat));
+
+    const side = i % 2 === 0 ? -1 : 1;
+    const lifterMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.006, 0.006, 0.028, 12),
+      lifterMat
+    );
+    lifterMesh.position.set(side * 0.016, 0.026, z);
+    lifterMesh.rotation.z = side * 0.45;
+    lifterMesh.userData = { v8Anim: 'lifter', baseY: 0.026, baseX: side * 0.016, phase: ang };
+    group.add(lifterMesh);
+  }
+  group.add(camRotor);
+
+  return group;
+}
+
+export function createV8DualFuelRails(): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'v8-dual-fuel-rails';
+
+  const redRailMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#991b1b'),
+    metalness: 0.72,
+    roughness: 0.20,
+    clearcoat: 0.80,
+  });
+  const lineMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#cbd5e1'),
+    metalness: 0.90,
+    roughness: 0.18,
+  });
+  const primaryInjMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#94a3b8'),
+    metalness: 0.85,
+    roughness: 0.24,
+  });
+  const e85InjMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#0284c7'),
+    metalness: 0.65,
+    roughness: 0.24,
+  });
+
+  [-0.095, 0.095].forEach((xRail) => {
+    const railGeo = new THREE.BoxGeometry(0.022, 0.022, 0.36);
+    railGeo.translate(xRail, 0.010, 0);
+    group.add(new THREE.Mesh(railGeo, redRailMat));
+
+    V8_THROW_Z.forEach((z) => {
+      const pInj = new THREE.CylinderGeometry(0.0065, 0.0065, 0.032, 12);
+      pInj.translate(xRail * 0.88, -0.010, z - 0.014);
+      group.add(new THREE.Mesh(pInj, primaryInjMat));
+
+      const sInj = new THREE.CylinderGeometry(0.0065, 0.0065, 0.032, 12);
+      sInj.translate(xRail * 0.88, -0.010, z + 0.014);
+      group.add(new THREE.Mesh(sInj, e85InjMat));
+    });
+  });
+
+  [-0.175, 0.175].forEach((zCross) => {
+    const crossGeo = new THREE.CylinderGeometry(0.0065, 0.0065, 0.20, 12);
+    crossGeo.rotateZ(Math.PI / 2);
+    crossGeo.translate(0, 0.015, zCross);
+    group.add(new THREE.Mesh(crossGeo, lineMat));
+  });
+
+  const fprGeo = new THREE.CylinderGeometry(0.018, 0.015, 0.028, 16);
+  fprGeo.translate(0, 0.025, -0.175);
+  group.add(new THREE.Mesh(fprGeo, redRailMat));
+
+  return group;
+}
+
+export function createV8MirrorTurbo(side: -1 | 1): THREE.Group {
+  const group = new THREE.Group();
+  group.name = side < 0 ? 'v8-turbo-cartridge-left' : 'v8-turbo-cartridge-right';
+
+  const chraMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#64748b'),
+    metalness: 0.86,
+    roughness: 0.26,
+  });
+  const billetCompMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#f8fafc'),
+    metalness: 0.96,
+    roughness: 0.08,
+    clearcoat: 0.85,
+  });
+  const inconelMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#d97706'),
+    metalness: 0.92,
+    roughness: 0.18,
+    clearcoat: 0.65,
+  });
+  const collarMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color(side < 0 ? '#991b1b' : '#0284c7'),
+    metalness: 0.72,
+    roughness: 0.22,
+    clearcoat: 0.80,
+  });
+
+  const chraGeo = new THREE.CylinderGeometry(0.032, 0.032, 0.072, 24);
+  chraGeo.rotateX(Math.PI / 2);
+  group.add(new THREE.Mesh(chraGeo, chraMat));
+
+  const collarGeo = new THREE.TorusGeometry(0.036, 0.0055, 8, 24);
+  collarGeo.translate(0, 0, -0.022);
+  group.add(new THREE.Mesh(collarGeo, collarMat));
+
+  // Rear-facing 76mm Point-Milled Compressor Impeller
+  const compGroup = new THREE.Group();
+  compGroup.name = side < 0 ? 'v8-turbo-wheel-l' : 'v8-turbo-wheel-r';
+  compGroup.position.set(0, 0, -0.052);
+
+  const hubGeo = new THREE.ConeGeometry(0.017, 0.034, 18);
+  hubGeo.rotateX(-Math.PI / 2);
+  compGroup.add(new THREE.Mesh(hubGeo, billetCompMat));
+
+  const bladeCount = 10;
+  for (let i = 0; i < bladeCount; i++) {
+    const ang = (i * Math.PI * 2) / bladeCount;
+    const bGeo = new THREE.BoxGeometry(0.0032, 0.044, 0.020);
+    bGeo.rotateY(side * 0.42);
+    bGeo.rotateZ(ang);
+    bGeo.translate(Math.cos(ang) * 0.022, Math.sin(ang) * 0.022, 0);
+    compGroup.add(new THREE.Mesh(bGeo, billetCompMat));
+  }
+  group.add(compGroup);
+
+  // Inconel 718 Turbine Rotor (mates forward toward T4 collector)
+  const turbGroup = new THREE.Group();
+  turbGroup.position.set(0, 0, 0.052);
+  const tHubGeo = new THREE.CylinderGeometry(0.016, 0.030, 0.026, 18);
+  tHubGeo.rotateX(Math.PI / 2);
+  turbGroup.add(new THREE.Mesh(tHubGeo, inconelMat));
+  for (let i = 0; i < 8; i++) {
+    const ang = (i * Math.PI * 2) / 8;
+    const tbGeo = new THREE.BoxGeometry(0.0032, 0.038, 0.018);
+    tbGeo.rotateZ(ang);
+    tbGeo.translate(Math.cos(ang) * 0.019, Math.sin(ang) * 0.019, 0);
+    turbGroup.add(new THREE.Mesh(tbGeo, inconelMat));
+  }
+  group.add(turbGroup);
+
+  // 46mm External Wastegate Valve & Actuator Dome
+  const wgCanGeo = new THREE.CylinderGeometry(0.019, 0.017, 0.036, 16);
+  wgCanGeo.translate(side * 0.045, 0.026, 0.018);
+  group.add(new THREE.Mesh(wgCanGeo, collarMat));
+
+  const wgBaseGeo = new THREE.CylinderGeometry(0.011, 0.012, 0.026, 14);
+  wgBaseGeo.translate(side * 0.045, -0.002, 0.018);
+  group.add(new THREE.Mesh(wgBaseGeo, inconelMat));
+
+  return group;
+}
+
+export function createV8DamperPulley(): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'v8-crank-damper-pulley';
+
+  const outerMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#0ea5e9'),
+    metalness: 0.78,
+    roughness: 0.22,
+    clearcoat: 0.70,
+  });
+  const innerMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#1e293b'),
+    metalness: 0.65,
+    roughness: 0.35,
+  });
+  const boltMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#e2e8f0'),
+    metalness: 0.94,
+    roughness: 0.14,
+  });
+
+  const rimGeo = new THREE.CylinderGeometry(0.066, 0.066, 0.042, 32);
+  rimGeo.rotateX(Math.PI / 2);
+  group.add(new THREE.Mesh(rimGeo, outerMat));
+
+  const faceGeo = new THREE.CylinderGeometry(0.046, 0.046, 0.046, 28);
+  faceGeo.rotateX(Math.PI / 2);
+  group.add(new THREE.Mesh(faceGeo, innerMat));
+
+  for (let i = 0; i < 6; i++) {
+    const a = (i * Math.PI * 2) / 6;
+    const bGeo = new THREE.CylinderGeometry(0.0045, 0.0045, 0.008, 6);
+    bGeo.rotateX(Math.PI / 2);
+    bGeo.translate(Math.cos(a) * 0.026, Math.sin(a) * 0.026, 0.024);
+    group.add(new THREE.Mesh(bGeo, boltMat));
+  }
+
+  return group;
+}
+
+export function createV8DrySumpDrive(): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'v8-dry-sump-drive';
+
+  const gearMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#f59e0b'),
+    metalness: 0.88,
+    roughness: 0.20,
+    clearcoat: 0.60,
+  });
+  const pumpMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#334155'),
+    metalness: 0.84,
+    roughness: 0.28,
+  });
+  const fittingMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#0284c7'),
+    metalness: 0.72,
+    roughness: 0.22,
+    clearcoat: 0.80,
+  });
+
+  const sprocketGroup = new THREE.Group();
+  sprocketGroup.name = 'v8-dry-sump-sprocket';
+  const sprocketGeo = new THREE.CylinderGeometry(0.046, 0.046, 0.024, 24);
+  sprocketGeo.rotateX(Math.PI / 2);
+  sprocketGroup.add(new THREE.Mesh(sprocketGeo, gearMat));
+
+  for (let i = 0; i < 16; i++) {
+    const ang = (i * Math.PI * 2) / 16;
+    const toothGeo = new THREE.BoxGeometry(0.0055, 0.0075, 0.024);
+    toothGeo.rotateZ(ang);
+    toothGeo.translate(Math.cos(ang) * 0.047, Math.sin(ang) * 0.047, 0);
+    sprocketGroup.add(new THREE.Mesh(toothGeo, gearMat));
+  }
+  group.add(sprocketGroup);
+
+  const pumpBody = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.082, 18), pumpMat);
+  pumpBody.rotation.x = Math.PI / 2;
+  pumpBody.position.set(0.080, -0.020, -0.028);
+  group.add(pumpBody);
+
+  [-0.048, -0.024, 0.002].forEach((zOff) => {
+    const fitGeo = new THREE.CylinderGeometry(0.0065, 0.0065, 0.016, 8);
+    fitGeo.rotateZ(Math.PI / 2);
+    fitGeo.translate(0.104, -0.020, zOff);
+    group.add(new THREE.Mesh(fitGeo, fittingMat));
+  });
+
+  return group;
+}
+
+export function createV8FlywheelClutch(): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'v8-flywheel-clutch';
+
+  const steelMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#94a3b8'),
+    metalness: 0.92,
+    roughness: 0.22,
+  });
+  const carbonDiscMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#18181b'),
+    metalness: 0.20,
+    roughness: 0.68,
+  });
+  const hatMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#991b1b'),
+    metalness: 0.72,
+    roughness: 0.22,
+    clearcoat: 0.75,
+  });
+
+  const fwGeo = new THREE.CylinderGeometry(0.070, 0.070, 0.016, 36);
+  fwGeo.rotateX(Math.PI / 2);
+  fwGeo.translate(0, 0, 0.016);
+  group.add(new THREE.Mesh(fwGeo, steelMat));
+
+  for (let i = 0; i < 24; i++) {
+    const a = (i * Math.PI * 2) / 24;
+    const rgGeo = new THREE.BoxGeometry(0.004, 0.006, 0.010);
+    rgGeo.rotateZ(a);
+    rgGeo.translate(Math.cos(a) * 0.0715, Math.sin(a) * 0.0715, 0.016);
+    group.add(new THREE.Mesh(rgGeo, steelMat));
+  }
+
+  const clutchGeo = new THREE.CylinderGeometry(0.058, 0.058, 0.018, 30);
+  clutchGeo.rotateX(Math.PI / 2);
+  clutchGeo.translate(0, 0, -0.002);
+  group.add(new THREE.Mesh(clutchGeo, carbonDiscMat));
+
+  const hatGeo = new THREE.CylinderGeometry(0.045, 0.055, 0.016, 26);
+  hatGeo.rotateX(Math.PI / 2);
+  hatGeo.translate(0, 0, -0.018);
+  group.add(new THREE.Mesh(hatGeo, hatMat));
+
+  return group;
+}
+
+/**
+ * Exterior live running visuals at 0% Solid:
+ *   1. CNC 105mm Brass Billet Throttle Butterfly Plate & Boost Charge Air Streamlines
+ *   2. Rear 76mm Counter-Rotating Compressor Inducer Stars & Exhaust Enthalpy Plumes
+ */
+export function createV8PrecisionPulleyFace(opts: {
+  name: string;
+  radius: number;
+  spokes: number;
+  ratio: number;
+  accentHex?: string;
+  hasTimingTicks?: boolean;
+}): THREE.Group {
+  const group = new THREE.Group();
+  group.name = opts.name;
+  group.userData = { v8Anim: 'pulley', pulleyRatio: opts.ratio };
+
+  const rimMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#e2e8f0'),
+    metalness: 0.94,
+    roughness: 0.14,
+    clearcoat: 0.78,
+  });
+  const dishMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#181f2a'),
+    metalness: 0.72,
+    roughness: 0.36,
+  });
+  const accentMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color(opts.accentHex || '#cbd5e1'),
+    metalness: 0.86,
+    roughness: 0.20,
+    clearcoat: 0.75,
+  });
+  const boltMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#d97706'),
+    metalness: 0.90,
+    roughness: 0.18,
+  });
+
+  const R = opts.radius;
+
+  // Recessed satin dark rotor backing plate (matches cup radius smoothly with 48 segments)
+  const backGeo = new THREE.CylinderGeometry(R * 0.98, R * 0.98, 0.004, 48);
+  backGeo.rotateX(Math.PI / 2);
+  group.add(new THREE.Mesh(backGeo, dishMat));
+
+  // Brushed 7075 CNC outer chamfer ring
+  const ringGeo = new THREE.TorusGeometry(R * 0.94, R * 0.055, 8, 48);
+  ringGeo.translate(0, 0, 0.0022);
+  group.add(new THREE.Mesh(ringGeo, rimMat));
+
+  // Precision machined radial spokes
+  const spokeCount = Math.max(4, opts.spokes);
+  for (let i = 0; i < spokeCount; i++) {
+    const a = (i * Math.PI * 2) / spokeCount;
+    const spGeo = new THREE.BoxGeometry(R * 0.16, R * 0.68, 0.0042);
+    spGeo.translate(0, R * 0.56, 0.0022);
+    spGeo.rotateZ(a);
+    group.add(new THREE.Mesh(spGeo, rimMat));
+  }
+
+  // Central machined hub boss + hexagonal center nut
+  const hubGeo = new THREE.CylinderGeometry(R * 0.34, R * 0.36, 0.007, 32);
+  hubGeo.rotateX(Math.PI / 2);
+  hubGeo.translate(0, 0, 0.003);
+  group.add(new THREE.Mesh(hubGeo, accentMat));
+
+  const centerNutGeo = new THREE.CylinderGeometry(R * 0.14, R * 0.14, 0.011, 6);
+  centerNutGeo.rotateX(Math.PI / 2);
+  centerNutGeo.translate(0, 0, 0.0045);
+  group.add(new THREE.Mesh(centerNutGeo, boltMat));
+
+  // 6-bolt hub pattern on larger damper / water-pump / accessory sheaves
+  if (R >= 0.055) {
+    const nBolts = 6;
+    for (let i = 0; i < nBolts; i++) {
+      const a = (i * Math.PI * 2) / nBolts;
+      const bGeo = new THREE.CylinderGeometry(R * 0.045, R * 0.045, 0.008, 6);
+      bGeo.rotateX(Math.PI / 2);
+      bGeo.translate(Math.cos(a) * R * 0.23, Math.sin(a) * R * 0.23, 0.004);
+      group.add(new THREE.Mesh(bGeo, rimMat));
+    }
+  }
+
+  // ATI Super Damper SFI 18.1 laser-etched degree tick marks
+  if (opts.hasTimingTicks) {
+    for (let i = 0; i < 24; i++) {
+      const a = (i * Math.PI * 2) / 24;
+      const tGeo = new THREE.BoxGeometry(0.0018, 0.007, 0.002);
+      tGeo.translate(0, R * 0.86, 0.004);
+      tGeo.rotateZ(a);
+      group.add(new THREE.Mesh(tGeo, boltMat));
+    }
+  }
+
+  return group;
+}
+
+export function createV8ThrottleIntakeVisuals(): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'v8-throttle-intake-visuals';
+
+  const brassBladeMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#eab308'),
+    metalness: 0.94,
+    roughness: 0.14,
+    clearcoat: 0.85,
+  });
+  const shaftMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#cbd5e1'),
+    metalness: 0.92,
+    roughness: 0.18,
+  });
+  const boostMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color('#38bdf8'),
+    transparent: true,
+    opacity: 0.45,
+    side: THREE.DoubleSide,
+  });
+
+  // Pivoting 105mm Brass Butterfly Valve Disk (r = 0.049 fills the Ø 104.2 mm bore flush)
+  const pivotGroup = new THREE.Group();
+  pivotGroup.name = 'v8-throttle-butterfly';
+  const shaftGeo = new THREE.CylinderGeometry(0.0045, 0.0045, 0.102, 14);
+  shaftGeo.rotateZ(Math.PI / 2);
+  pivotGroup.add(new THREE.Mesh(shaftGeo, shaftMat));
+
+  const bladeGeo = new THREE.CylinderGeometry(0.049, 0.049, 0.003, 36);
+  bladeGeo.rotateX(Math.PI / 2);
+  pivotGroup.add(new THREE.Mesh(bladeGeo, brassBladeMat));
+  group.add(pivotGroup);
+
+  // 3x Concentric Boost Intake Airflow Pulse Rings traveling into the open throttle mouth
+  for (let i = 0; i < 3; i++) {
+    const ringGeo = new THREE.RingGeometry(0.031, 0.039, 32);
+    const ringMesh = new THREE.Mesh(ringGeo, boostMat.clone());
+    ringMesh.name = `v8-boost-ring-${i}`;
+    ringMesh.userData = { v8Anim: 'boostRing', phaseOffset: i / 3 };
+    group.add(ringMesh);
+  }
+
+  return group;
+}
+
+export function createV8ExteriorTurboVisuals(side: -1 | 1): THREE.Group {
+  const group = new THREE.Group();
+  group.name = side < 0 ? 'v8-ext-turbo-vis-l' : 'v8-ext-turbo-vis-r';
+
+  const impellerMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#f8fafc'),
+    metalness: 0.96,
+    roughness: 0.08,
+    clearcoat: 0.90,
+  });
+  const accentMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color(side < 0 ? '#ef4444' : '#38bdf8'),
+    metalness: 0.78,
+    roughness: 0.18,
+    clearcoat: 0.85,
+  });
+  const plumeMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color('#f97316'),
+    transparent: true,
+    opacity: 0.28,
+    side: THREE.DoubleSide,
+  });
+
+  // Visible 76mm Billet Compressor Inducer Wheel flush at rear turbo housing trumpet
+  const wheelGroup = new THREE.Group();
+  wheelGroup.name = side < 0 ? 'v8-ext-wheel-l' : 'v8-ext-wheel-r';
+
+  const nutGeo = new THREE.ConeGeometry(0.013, 0.024, 16);
+  nutGeo.rotateX(-Math.PI / 2);
+  nutGeo.translate(0, 0, -0.006);
+  wheelGroup.add(new THREE.Mesh(nutGeo, accentMat));
+
+  for (let i = 0; i < 10; i++) {
+    const a = (i * Math.PI * 2) / 10;
+    const bGeo = new THREE.BoxGeometry(0.003, 0.036, 0.014);
+    bGeo.rotateY(side * 0.44);
+    bGeo.rotateZ(a);
+    bGeo.translate(Math.cos(a) * 0.018, Math.sin(a) * 0.018, 0);
+    wheelGroup.add(new THREE.Mesh(bGeo, impellerMat));
+  }
+  group.add(wheelGroup);
+
+  // Subtle translucent pulsing exhaust jet cone on turbine outlet side
+  const plumeGeo = new THREE.ConeGeometry(0.026, 0.068, 18, 1, true);
+  plumeGeo.rotateX(-Math.PI / 2);
+  plumeGeo.translate(side * 0.024, -0.006, -0.028);
+  const plumeMesh = new THREE.Mesh(plumeGeo, plumeMat);
+  plumeMesh.name = 'v8-ext-exhaust-plume';
+  group.add(plumeMesh);
+
+  return group;
+}
+
+
